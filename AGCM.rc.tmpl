@@ -84,6 +84,14 @@ ORBIT_ANAL2B: .TRUE.
 ###########################################################
 
 ###########################################################
+# Model configuration
+# ----------------------------------------
+# LUGH: every KROK_CONFIG token new, GFDL_1M (GFDL_MP_PLID 30 hPa), SHOC-MF, PDFSHAPE 6, RRTMGP, hydrostatic FV3 up to C720.
+# Keys below this line override the LUGH defaults. Per-component settings: JASON_CONFIG, KROK_CONFIG, LUGH_CONFIG (see GEOS_ConfigMod.F90 in GMAO_Shared).
+#@MODEL_LUGH MODEL_CONFIG: LUGH
+###########################################################
+
+###########################################################
 # BACM_1M microphysics options
 # ----------------------------------------
 @BACM_1M_CLDMICR_OPTION: BACM_1M
