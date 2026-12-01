@@ -334,7 +334,7 @@ if ( $AGCM_LM == 72 ) then
    set RRTMGP_RADIATION = "#DELETE"
 else
    # RRTMGP is the LUGH default of the model (MODEL_CONFIG); the keys stay in AGCM.rc as commented examples
-   set RRTMG_RADIATION = "#DELETE"
+   set RRTMG_RADIATION = "#"
    set RRTMGP_RADIATION = "#"
 endif
 
