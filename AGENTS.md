@@ -88,19 +88,12 @@ documentation update, say so.
 | `setup_tools/catalogs/*.yaml` defaults (heartbeat, IOSERVER, timesteps) | `docs/gcmpy/Creating-an-Experiment.md`, `docs/gcmpy/Developer-Guide.md` |
 | `batch_tools/computing_sites.py` (sites, processors) | `docs/gcmpy/Creating-an-Experiment.md` |
 | Package layout, a new or renamed `run_tools` module, test layout, CI | `docs/gcmpy/Developer-Guide.md` |
-| `gcmpy/components/**` (the plug-in framework, or a component such as GOCART) | `docs/gcmpy/Component-Plugins.md`, and the table in `docs/gcmpy/Developer-Guide.md`'s "Component plug-ins" section |
 | New error messages or failure modes | `docs/gcmpy/Troubleshooting.md` |
 | Short run-time settings reference | `gcmpy/README.md` |
 
 When you add a new page, link it from `docs/gcmpy/README.md`. If the page
 should be reachable from the wiki, say so in your summary; adding the wiki
 link is done by hand.
-
-New per-gridcomp setup logic (a question, a default, a setup-time RC edit
-specific to one component) belongs in `gcmpy/components/<Name>/`, not as
-another hardcoded case in `setup_tools/`. See
-`docs/gcmpy/Component-Plugins.md`; GOCART (`gcmpy/components/GOCART/`) is
-the reference example.
 
 `docs/gcmpy/New-Features-PR-935.md` is a historical record of PR #935. Don't
 rewrite it for later changes.
