@@ -4,6 +4,12 @@ ecbuild_add_executable (
   LIBS GEOSgcm_GridComp esmf OpenMP::OpenMP_Fortran
   )
 
+find_package (JeMalloc)
+if(JeMalloc_FOUND)
+  message(STATUS "JeMalloc found, using for GEOSgcm.x")
+  target_link_libraries (GEOSgcm.x JeMalloc::JeMalloc)
+endif()
+
 ecbuild_add_executable (
   TARGET idfupd.x
   SOURCES idfupd.F90
