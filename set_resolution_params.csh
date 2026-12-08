@@ -429,18 +429,9 @@ else
   set TARGET_LAT  = "target_lat  = 39.5"
 endif
 
-# We also need a variable, RUN_HYDROSTATIC, that is TRUE if both of the following are true:
-# 1. AGCM_LM != 72
-# 2. If AGCM_IM <= 720
-#
-# NOTE: We set the false case to an empty string to
-# try and keep current behavior the same
-
-if ( $AGCM_LM != 72 && $AGCM_IM <= 720 ) then
-   set RUN_HYDROSTATIC = 'hydrostatic = .true.'
-else
-   set RUN_HYDROSTATIC = ''
-endif
+# RUN_HYDROSTATIC is left empty: the model chooses (hydrostatic unless MODEL_CONFIG: LUGH runs on a stretched grid or finer than C720;
+# the L72 defaults are those of the KROK settings). Add 'hydrostatic = .true.' to fvcore_layout.rc to force it.
+set RUN_HYDROSTATIC = ''
 
 # Set coarse resolution CLIM output
 set  CLIM_IM  = 576

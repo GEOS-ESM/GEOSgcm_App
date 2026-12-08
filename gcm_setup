@@ -313,10 +313,12 @@ set CUBE_AGCM = ""
 echo "Enter the Atmospheric Model ${C1}Vertical Resolution${CN}: ${C2}LM${CN} (Default: 72)"
 echo "   NOTE: For 72 levels, your defaults will match GEOSgcm v11"
 echo "         For 91, 137, or 181 levels, your defaults will change to match GEOSgcm v12:"
+echo "         - MODEL_CONFIG: LUGH is written to AGCM.rc: the model then chooses its own settings:"
 echo "         - Microphysics will change to GFDL_1M"
 echo "         - Convection will change to GF2020"
 echo "         - Land surface model boundary conditions will change to Land v14"
 echo "         - Radiation will change to RRTMGP"
+echo "         - Shallow convection and turbulence will change to SHOC-MF, FV3 hydrostatic up to C720"
 echo "         - Default heartbeat will be resolution dependent"
 set   AGCM_LM = $<
 if( .$AGCM_LM == . ) then
@@ -331,8 +333,9 @@ if ( $AGCM_LM == 72 ) then
    set RRTMG_RADIATION = ""
    set RRTMGP_RADIATION = "#DELETE"
 else
-   set RRTMG_RADIATION = "#DELETE"
-   set RRTMGP_RADIATION = ""
+   # RRTMGP is the LUGH default of the model (MODEL_CONFIG); the keys stay in AGCM.rc as commented examples
+   set RRTMG_RADIATION = "#"
+   set RRTMGP_RADIATION = "#"
 endif
 
 #######################################################################
@@ -346,6 +349,10 @@ else
    set SHALLOW_UW = "#"
    set SHALLOW_SHOC = ""
 endif
+
+# MODEL_CONFIG: LUGH for every level count other than 72
+set MODEL_LUGH = "#"
+if ( $AGCM_LM != 72 ) set MODEL_LUGH = ""
 
 #######################################################################
 #                 Choose microphysics option
@@ -1193,7 +1200,8 @@ endif
 set GFDL_1M_ = "#"
 set KLID = "0.0"
 if ( "$CLDMICRO" == "GFDL_1M" ) then
-   set GFDL_1M_ = ""
+   # At LM /= 72 GFDL_1M and its top limit (GFDL_MP_PLID) are LUGH defaults of the model
+   if ( $AGCM_LM == 72 ) set GFDL_1M_ = ""
    if ($AGCM_LM >= 181) set KLID = "19.0"
    if ($AGCM_LM == 137) set KLID = "14.0"
    if ($AGCM_LM ==  91) set KLID = "13.0"
@@ -2497,6 +2505,7 @@ s?@USE_DATA_ATM4OCN?$USE_DATA_ATM4OCN?g
 
 s?@RRTMG_RADIATION?$RRTMG_RADIATION?g
 s?@RRTMGP_RADIATION?$RRTMGP_RADIATION?g
+s?#@MODEL_LUGH?$MODEL_LUGH?g
 s?@SHALLOW_UW?$SHALLOW_UW?g
 s?@SHALLOW_SHOC?$SHALLOW_SHOC?g
 
@@ -2856,17 +2865,23 @@ endif
 # ---------------------------
 if( $AERO_PROVIDER == GOCART2G ) then
 
-    # Switch GOCART2G tuning coefficients to L072 values if needed
-    # -------------------------------------------------------------
-    if( $AGCM_LM == 72 ) then
-        foreach file ($EXPDIR/RC/DU2G_instance_DU.rc $EXPDIR/RC/SS2G_instance_SS.rc)
-            /bin/mv $file $EXPDIR/RC/dummy
-            sed -e 's/^\(.*# L181\)/#\1/' \
-                -e 's/^#\(.*# L072\)/\1/' \
-                $EXPDIR/RC/dummy > $file
-        end
-        /bin/rm -f $EXPDIR/RC/dummy
-    endif
+    # Select the GOCART2G tuning coefficients labelled for this number of levels (L072, L091, L137, L181)
+    # ---------------------------------------------------------------------------------------------------
+    # A level count without a label keeps the file default (the L181 values).
+    set LLAB = `printf "L%03d" $AGCM_LM`
+    foreach file ($EXPDIR/RC/DU2G_instance_DU.rc $EXPDIR/RC/SS2G_instance_SS.rc \
+                  $EXPDIR/RC/AMIP/DU2G_instance_DU.rc $EXPDIR/RC/AMIP/SS2G_instance_SS.rc \
+                  $EXPDIR/RC/AMIP.20C/DU2G_instance_DU.rc $EXPDIR/RC/AMIP.20C/SS2G_instance_SS.rc)
+        if( -e $file && ! -l $file ) then
+            if( `grep -c "# $LLAB " $file` > 0 ) then
+                /bin/mv $file $EXPDIR/RC/dummy
+                sed -e 's/^\([^#].*# L[0-9][0-9][0-9] \)/#\1/' \
+                    -e "s/^#\(.*# $LLAB \)/\1/" \
+                    $EXPDIR/RC/dummy > $file
+                /bin/rm -f $EXPDIR/RC/dummy
+            endif
+        endif
+    end
 
     if ($DATA_DRIVEN == TRUE ) then
        /bin/mv $EXPDIR/RC/GOCART2G_GridComp.rc $EXPDIR/RC/GOCART2G_GridComp.tmp
