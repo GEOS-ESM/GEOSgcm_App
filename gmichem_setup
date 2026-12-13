@@ -313,10 +313,15 @@ set CUBE_AGCM = ""
 echo "Enter the Atmospheric Model ${C1}Vertical Resolution${CN}: ${C2}LM${CN} (Default: 72)"
 echo "   NOTE: For 72 levels, your defaults will match GEOSgcm v11"
 echo "         For 91, 137, or 181 levels, your defaults will change to match GEOSgcm v12:"
+echo "         - MODEL_CONFIG is written to AGCM.rc (KROK by default, or LUGH if you choose it below);"
+echo "           the model then chooses its own settings:"
 echo "         - Microphysics will change to GFDL_1M"
 echo "         - Convection will change to GF2020"
 echo "         - Land surface model boundary conditions will change to Land v14"
 echo "         - Radiation will change to RRTMGP"
+echo "         - FV3 hydrostatic up to C720"
+echo "         - KROK: Lock-Louis turbulence and UW shallow convection"
+echo "           LUGH: SHOC-MF + EDMF turbulence, no shallow convection scheme, sequential physics"
 echo "         - Default heartbeat will be resolution dependent"
 set   AGCM_LM = $<
 if( .$AGCM_LM == . ) then
@@ -324,27 +329,44 @@ if( .$AGCM_LM == . ) then
 endif
 
 #######################################################################
+#                 Choose model configuration (KROK or LUGH)
+#######################################################################
+
+# LM == 72 is always JASON (no prompt, no MODEL_CONFIG line).
+# MODEL_LUGH / MODEL_KROK are comment markers for AGCM.rc.tmpl:
+# "#" keeps the line commented, "" activates it.
+set MODEL_CONFIG = "JASON"
+set MODEL_LUGH = "#"
+set MODEL_KROK = "#"
+if ( $AGCM_LM != 72 ) then
+   set MODEL_CONFIG = "KROK"
+   if ( $AGCM_LM == 91 | $AGCM_LM == 137 | $AGCM_LM == 181 ) then
+      echo "Enter the ${C1}Model configuration${CN}: ${C2}KROK${CN} (Default) or ${C2}LUGH${CN}"
+      set MODEL_CONFIG_IN = $<
+      if( .$MODEL_CONFIG_IN != . ) then
+         set MODEL_CONFIG_IN = `echo $MODEL_CONFIG_IN | tr "[:lower:]" "[:upper:]"`
+         if( "$MODEL_CONFIG_IN" == "LUGH" ) set MODEL_CONFIG = "LUGH"
+      endif
+   endif
+   if ( "$MODEL_CONFIG" == "LUGH" ) then
+      set MODEL_LUGH = ""
+   else
+      set MODEL_KROK = ""
+   endif
+endif
+
+#######################################################################
 #                 Set Radiation model
 #######################################################################
 
+# RRTMG at L72 (JASON); RRTMGP at every other LM (KROK and LUGH).
+# The RRTMGP keys in AGCM.rc also drive the GOCART RRTMG->RRTMGP switch in gcm_run.j.
 if ( $AGCM_LM == 72 ) then
    set RRTMG_RADIATION = ""
    set RRTMGP_RADIATION = "#DELETE"
 else
    set RRTMG_RADIATION = "#DELETE"
    set RRTMGP_RADIATION = ""
-endif
-
-#######################################################################
-#                 Set shallow cumulus option
-#######################################################################
-
-if ( $AGCM_LM == 72 ) then
-   set SHALLOW_UW = ""
-   set SHALLOW_SHOC = "#"
-else
-   set SHALLOW_UW = "#"
-   set SHALLOW_SHOC = ""
 endif
 
 #######################################################################
@@ -1290,26 +1312,6 @@ set JOB_SGMT = "$JOB_SGMT 000000"
 #######################################################################
 #           Setting for Microphysics                                  #
 #######################################################################
-
-set BACM_1M_ = "#"
-if ( "$CLDMICRO" == "BACM_1M" ) then
-   set BACM_1M_ = ""
-endif
-
-set GFDL_1M_ = "#"
-set KLID = "0.0"
-if ( "$CLDMICRO" == "GFDL_1M" ) then
-   set GFDL_1M_ = ""
-   if ($AGCM_LM >= 181) set KLID = "19.0"
-   if ($AGCM_LM == 137) set KLID = "14.0"
-   if ($AGCM_LM ==  91) set KLID = "13.0"
-   if ($AGCM_LM ==  72) set KLID = "14.0"
-endif
-
-set MGB2_2M_ = "#"
-if ( "$CLDMICRO" == "MGB2_2M" ) then
-   set MGB2_2M_ = ""
-endif
 
 # BACM_1M and GFDL do not use WSUB_CLIM, so this eliminates a regrid
 if ( "$CLDMICRO" == "BACM_1M" | "$CLDMICRO" == "GFDL_1M" ) then
@@ -2693,11 +2695,6 @@ s/@LSM_CHOICE/$LSM_CHOICE/g
 
 s/@MP_TURN_OFF_WSUB_EXTDATA/$MP_TURN_OFF_WSUB_EXTDATA/g
 
-s?@BACM_1M_?$BACM_1M_?g
-s?@GFDL_1M_?$GFDL_1M_?g
-s?@MGB2_2M_?$MGB2_2M_?g
-
-s?@KLID?$KLID?g
 
 s?@PRELOAD_COMMAND?$PRELOAD_COMMAND?g
 s?@LD_LIBRARY_PATH_CMD?$LD_LIBRARY_PATH_CMD?g
@@ -2709,8 +2706,8 @@ s?@USE_DATA_ATM4OCN?$USE_DATA_ATM4OCN?g
 
 s?@RRTMG_RADIATION?$RRTMG_RADIATION?g
 s?@RRTMGP_RADIATION?$RRTMGP_RADIATION?g
-s?@SHALLOW_UW?$SHALLOW_UW?g
-s?@SHALLOW_SHOC?$SHALLOW_SHOC?g
+s?#@MODEL_LUGH?$MODEL_LUGH?g
+s?#@MODEL_KROK?$MODEL_KROK?g
 
 EOF
 

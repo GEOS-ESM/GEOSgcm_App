@@ -61,6 +61,18 @@ fixture decisions (`../../../../docs/decisions.md` in the fixture).
 - Question for maintainers: `set_resolution_params.csh` has a `c4320` block
   that the `gcm_setup` menu does not offer. Is it reached another way?
 
+### Model configuration chosen by the model, not by `gcm_setup`
+- Pattern: `gcm_setup` defaults to LM 72, which is always JASON (no `MODEL_CONFIG`
+  line, RRTMG). For LM 91, 137 or 181 it prompts KROK (default) or LUGH and writes
+  `MODEL_CONFIG: KROK` or `MODEL_CONFIG: LUGH`; RRTMGP is used at every LM /= 72
+  and its keys are always written so that the `gcm_run.j` GOCART switch works.
+  KROK and LUGH differ only in turbulence (Lock-Louis or SHOC-MF + EDMF), shallow
+  convection (UW or none) and the `SEQUENTIAL_PHYSICS` default (0 or 2). The
+  GFDL top limit is `GFDL_MP_PLID` = 10 hPa in code, so `KLID` and the
+  `@SHALLOW_*`, `@*_1M_`, `@MGB2_2M_` markers are no longer substituted by `gcm_setup`.
+- Likely reason: *Inferred:* one source of truth for scheme defaults
+  (`GEOS_ConfigMod.F90`) instead of scripts and model drifting apart.
+
 ### Chemistry setup variants are copies of `gcm_setup`
 - Pattern: `gmichem_setup`, `geoschemchem_setup` and `stratchem_setup` hold
   the whole of `gcm_setup` with other chemistry prompts and History defaults

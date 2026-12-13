@@ -224,9 +224,10 @@ the value.
 |---|---|---|
 | `DYCORE` | `GEOS_SuperdynGridComp.F90`, `SetServices` (default `FV3`) -> Agcm (`../../../Components/@GEOSgcm_GridComp/GEOSagcm_GridComp/ARCHITECTURE.md` in the fixture) | `@DYCORE` (`FV3`) |
 | `CONVPAR_OPTION` | `GEOS_MoistGridComp.F90`, `SetServices` -> Moist (`../../../Components/@GEOSgcm_GridComp/GEOSagcm_GridComp/GEOSphysics_GridComp/GEOSmoist_GridComp/ARCHITECTURE.md` in the fixture) | `GF`; `NONE` at `c2880`, `c5760` |
-| `CLDMICR_OPTION` (lines `@BACM_1M_`, `@GFDL_1M_`, `@MGB2_2M_`) and `GFDL_MP_KLID` | Moist, same file | the prompt; `KLID` from LM |
-| `SHALLOW_OPTION` (lines `@SHALLOW_UW`, `@SHALLOW_SHOC`) | Moist; with SHOC also `TURBULENCE_DO_SHOC`, `EDMF_DOMF`, `TURBULENCE_SHC_LENFAC*` (`GEOS_TurbulenceGridComp.F90`) -> Turbulence (`../../../Components/@GEOSgcm_GridComp/GEOSagcm_GridComp/GEOSphysics_GridComp/GEOSturbulence_GridComp/ARCHITECTURE.md` in the fixture) | UW if LM = 72, else SHOC (`gcm_setup`, "Set shallow cumulus option") |
-| `USE_RRTMGP_IRRAD`, `USE_RRTMGP_SORAD` (`@RRTMGP_RADIATION`), `USE_RRTMG_IRRAD`, `USE_RRTMG_SORAD` (`@RRTMG_RADIATION`) | `rad_utils.F90`, `choose_irrad_scheme`, `choose_solar_scheme`: RRTMGP if its flag is non-zero, else RRTMG if set, else the third scheme (`USE_CHOU`) -> Radiation repository (`../../../Components/@GEOSgcm_GridComp/GEOSagcm_GridComp/GEOSphysics_GridComp/@GEOSradiation_GridComp/docs/ARCHITECTURE.md` in the fixture) | RRTMG if LM = 72, else RRTMGP (`gcm_setup`, "Set Radiation model") |
+| `MODEL_CONFIG` (lines `#@MODEL_KROK`, `#@MODEL_LUGH`) | `GEOS_ConfigMod.F90` (GMAO_Shared): selects JASON, KROK or LUGH defaults; at LM = 72 it is always JASON | no line at LM = 72; `MODEL_CONFIG: KROK` by default at LM /= 72; `LUGH` if chosen at the prompt (LM 91, 137, 181 only) (`gcm_setup`, "Choose model configuration") |
+| `CLDMICR_OPTION` | Moist, same file | the prompt (default BACM_1M at LM = 72, GFDL_1M otherwise); the GFDL top limit is `GFDL_MP_PLID` = 10 hPa, set in code |
+| Turbulence, shallow convection, `SEQUENTIAL_PHYSICS` | decided in code by `MODEL_CONFIG`: KROK has Lock-Louis turbulence, UW shallow convection and `SEQUENTIAL_PHYSICS` 0; LUGH has SHOC-MF + EDMF, no shallow convection and `SEQUENTIAL_PHYSICS` 2 (`GEOS_TurbulenceGridComp.F90`, Moist) -> Turbulence (`../../../Components/@GEOSgcm_GridComp/GEOSagcm_GridComp/GEOSphysics_GridComp/GEOSturbulence_GridComp/ARCHITECTURE.md` in the fixture) | not written by `gcm_setup`; explicit AGCM.rc keys override |
+| `USE_RRTMGP_IRRAD`, `USE_RRTMGP_SORAD`, `RRTMGP_GAS_*`, `RRTMGP_CLOUD_OPTICS_*`, `SOLAR_LB_MAX_PASSES` (`@RRTMGP_RADIATION`), `USE_RRTMG_IRRAD`, `USE_RRTMG_SORAD` (`@RRTMG_RADIATION`) | `rad_utils.F90`, `choose_irrad_scheme`, `choose_solar_scheme`: RRTMGP if its flag is non-zero, else RRTMG if set, else the third scheme (`USE_CHOU`) -> Radiation repository (`../../../Components/@GEOSgcm_GridComp/GEOSagcm_GridComp/GEOSphysics_GridComp/@GEOSradiation_GridComp/docs/ARCHITECTURE.md` in the fixture); `gcm_run.j` keys its GOCART RRTMG -> RRTMGP switch on the `USE_RRTMGP_*` keys | RRTMG if LM = 72 (JASON), RRTMGP at every other LM, KROK or LUGH (`gcm_setup`, "Set Radiation model") |
 | `SOLAR_DT`, `IRRAD_DT`, `GF_DT`, `UW_DT`, `GOCART2G_DT`, `GOCART_DT`, `HEMCO_DT`, `ACHEM_DT`, `PCHEM_DT` | component time steps (examples: `GEOS_GF_InterfaceMod.F90`, `GF_DT:`; surface children, `SOLAR_DT:`) | `@SOLAR_DT`, `@IRRAD_DT`, `@CONV_DT`, `@CHEM_DT` |
 | `NCAR_NRDG` | `GEOS_GwdGridComp.F90` -> GWD (`../../../Components/@GEOSgcm_GridComp/GEOSagcm_GridComp/GEOSphysics_GridComp/GEOSgwd_GridComp/ARCHITECTURE.md` in the fixture) | `gcm_setup`: 16, or 0 when the ridge file is absent; `gcm_run.j` may reset to 0 |
 | `LSM_CHOICE`, `TILING_FILE`, `*_FILE` boundary datasets | `GEOS_SurfaceGridComp.F90` and children -> Surface (`../../../Components/@GEOSgcm_GridComp/GEOSagcm_GridComp/GEOSphysics_GridComp/GEOSsurface_GridComp/ARCHITECTURE.md` in the fixture) | `@LSM_CHOICE`; files created by `linkbcs` |
@@ -238,9 +239,12 @@ fixture document (`../../../../docs/ARCHITECTURE.md` in the fixture) (section 5)
 
 ### 5.4 Menu choices in `gcm_setup` that change structure
 
-- LM = 72 versus other: radiation (RRTMG or RRTMGP), shallow convection (UW or
-  SHOC), default microphysics, default land boundary conditions, `RUN_HYDROSTATIC`
-  (`gcm_setup`; `set_resolution_params.csh`).
+- LM = 72 versus other: model configuration (JASON at 72; KROK otherwise), radiation
+  (RRTMG or RRTMGP), default microphysics, default land boundary conditions,
+  `RUN_HYDROSTATIC` (`gcm_setup`; `set_resolution_params.csh`).
+- Model configuration (LM = 91, 137, 181 only): KROK (default) or LUGH. They differ only in
+  turbulence, shallow convection and the `SEQUENTIAL_PHYSICS` default; `gcm_setup` writes
+  `MODEL_CONFIG: LUGH` only if LUGH is chosen, and `MODEL_CONFIG: KROK` explicitly otherwise.
 - Ocean: data ocean (`DATAOCEAN`) or coupled (`COUPLED`, with `MOM5`/`MOM6`/`MIT`
   and `CICE4`/`CICE6`; CICE6 requires MOM6; MIT requires `c90`) (`gcm_setup`,
   "Check for COUPLED Ocean"). Data atmosphere: `MODELATM` becomes `#DELETE`; History
