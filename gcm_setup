@@ -333,9 +333,9 @@ if ( $AGCM_LM == 72 ) then
    set RRTMG_RADIATION = ""
    set RRTMGP_RADIATION = "#DELETE"
 else
-   # RRTMGP is the LUGH default of the model (MODEL_CONFIG); the keys stay in AGCM.rc as commented examples
-   set RRTMG_RADIATION = "#"
-   set RRTMGP_RADIATION = "#"
+   # RRTMGP is the LUGH default of the model (MODEL_CONFIG); the keys stay in AGCM.rc as examples
+   set RRTMG_RADIATION = "#DELETE"
+   set RRTMGP_RADIATION = ""
 endif
 
 #######################################################################
@@ -2552,6 +2552,7 @@ set FILES = "gcm_run.j          \
              gcm_forecast.tmpl  \
              gcm_forecast.setup \
              gcm_emip.setup     \
+             gcm_remip.setup    \
              CAP.rc.tmpl        \
              AGCM.rc.tmpl       \
              HISTORY.rc.tmpl    \
@@ -2692,7 +2693,7 @@ end
 
 # Delete or Enable EXP Configuration Variables
 # --------------------------------------------
-    set FILES = "AGCM.rc.tmpl gcm_run.j gcm_forecast.tmpl gcm_forecast.setup HISTORY.rc.tmpl gcm_regress.j gcm_post.j gcm_emip.setup gcm_plot.tmpl linkbcs.tmpl"
+    set FILES = "AGCM.rc.tmpl gcm_run.j gcm_forecast.tmpl gcm_forecast.setup HISTORY.rc.tmpl gcm_regress.j gcm_post.j gcm_emip.setup gcm_remip.setup gcm_plot.tmpl linkbcs.tmpl"
 foreach FILE ($FILES)
 
 if( -e $HOMDIR/$FILE ) set LOCDIR = $HOMDIR
@@ -2710,6 +2711,7 @@ chmod   +x $HOMDIR/gcm_forecast.setup
 chmod   +x $HOMDIR/gcm_regress.j
 chmod   +x $HOMDIR/gcm_post.j
 chmod   +x $HOMDIR/gcm_emip.setup
+chmod   +x $HOMDIR/gcm_remip.setup
 chmod   +x $HOMDIR/linkbcs.tmpl
 
 #######################################################################
@@ -3208,6 +3210,7 @@ HOMDIR/AGCM.rc
 HOMDIR/HISTORY.rc
 HOMDIR/gcm_run.j
 HOMDIR/gcm_emip.setup
+HOMDIR/gcm_remip.setup
 HOMDIR/logging.yaml
 EOF
 

@@ -2755,6 +2755,7 @@ set FILES = "gcm_run.j          \
              gcm_forecast.tmpl  \
              gcm_forecast.setup \
              gcm_emip.setup     \
+             gcm_remip.setup    \
              CAP.rc.tmpl        \
              AGCM.rc.tmpl       \
              HISTORY.rc.tmpl    \
@@ -2948,7 +2949,7 @@ end
 
 # Delete or Enable EXP Configuration Variables
 # --------------------------------------------
-    set FILES = "AGCM.rc.tmpl gcm_run.j gcm_forecast.tmpl gcm_forecast.setup HISTORY.rc.tmpl gcm_regress.j gcm_post.j gcm_emip.setup gcm_plot.tmpl linkbcs.tmpl"
+    set FILES = "AGCM.rc.tmpl gcm_run.j gcm_forecast.tmpl gcm_forecast.setup HISTORY.rc.tmpl gcm_regress.j gcm_post.j gcm_emip.setup gcm_remip.setup gcm_plot.tmpl linkbcs.tmpl"
 foreach FILE ($FILES)
 
 if( -e $HOMDIR/$FILE ) set LOCDIR = $HOMDIR
@@ -2966,6 +2967,7 @@ chmod   +x $HOMDIR/gcm_forecast.setup
 chmod   +x $HOMDIR/gcm_regress.j
 chmod   +x $HOMDIR/gcm_post.j
 chmod   +x $HOMDIR/gcm_emip.setup
+chmod   +x $HOMDIR/gcm_remip.setup
 chmod   +x $HOMDIR/linkbcs.tmpl
 
 if( ${SITE} == 'NCCS' ) then
@@ -3329,6 +3331,7 @@ endif
 # -------------------------------
 mkdir $HOMDIR/extra
 /bin/mv $HOMDIR/gcm_emip.setup $HOMDIR/extra/
+/bin/mv $HOMDIR/gcm_remip.setup $HOMDIR/extra/
 
 #######################################################################
 #              Modify MOM input files to match HEARTBEAT
@@ -3623,6 +3626,7 @@ HOMDIR/AGCM.rc
 HOMDIR/HISTORY.rc
 HOMDIR/gcm_run.j
 HOMDIR/gcm_emip.setup
+HOMDIR/gcm_remip.setup
 HOMDIR/logging.yaml
 EOF
 

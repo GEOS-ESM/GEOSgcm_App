@@ -83,6 +83,24 @@ setenv  RSTDATE @RSTDATE
 setenv  GCMEMIP @GCMEMIP
 
 #######################################################################
+#             REMIP (chained replay) settings, see gcm_remip.setup
+#######################################################################
+
+setenv  REMIP      @REMIP
+setenv  STARTDATE  @STARTDATE
+setenv  ENDDATE    @ENDDATE
+setenv  ANA_STREAM @ANASTREAM
+setenv  REPLAYSRC  @REPLAYSRC
+setenv  ANA_EXPID  "@ANAEXPID"
+set     KEEPDATES = ( @KEEPDATES )
+setenv  CATCH_SRC  "@CATCHSRC"
+setenv  CATCH_ONLY @CATCHONLY
+
+# CHAINED: the per-RSTDATE layout is shared by GCMEMIP and REMIP
+set CHAINED = FALSE
+if ( $GCMEMIP == TRUE || $REMIP == TRUE ) set CHAINED = TRUE
+
+#######################################################################
 #                          DSL configuration
 #######################################################################
 
@@ -116,7 +134,7 @@ if (! -e $EXPDIR/archive    ) mkdir -p $EXPDIR/archive
 if (! -e $EXPDIR/post       ) mkdir -p $EXPDIR/post
 if (! -e $EXPDIR/plot       ) mkdir -p $EXPDIR/plot
 
-if( $GCMEMIP == TRUE ) then
+if( $CHAINED == TRUE ) then
     if (! -e $EXPDIR/restarts/$RSTDATE ) mkdir -p $EXPDIR/restarts/$RSTDATE
     set SCRDIR_NAME = scratch.$RSTDATE
 else
@@ -350,6 +368,102 @@ cat CAP.tmp | sed -e "s?$oldstring?$newstring?g" > CAP.rc
 
 endif
 
+#######################################################################
+#                         REMIP Setup
+#######################################################################
+# Start the chain from the GEOS-FP full restart (21z) of $ANA_STREAM at
+# $STARTDATE, remapped to the experiment grid. The stream is chosen by
+# gcm_remip.setup; the restart always comes from an FP stream, also when
+# the replay source (REPLAYSRC) is ERA5.
+
+if( $REMIP == TRUE & ! -e $EXPDIR/restarts/$RSTDATE/cap_restart ) then
+
+set FP_ARCHIVE = /discover/nobackup/projects/gmao/geos_fp_arch
+set FP_BC_BASE = /discover/nobackup/projects/gmao/bcs_shared/fvInput/ExtData/esm/tiles
+
+cd $EXPDIR/restarts/$RSTDATE
+
+cp $HOMDIR/CAP.rc CAP.rc.orig
+awk '{$1=$1};1' < CAP.rc.orig > CAP.rc
+
+set year  = `echo $STARTDATE | cut -b1-4`
+set month = `echo $STARTDATE | cut -b5-6`
+set day   = `echo $STARTDATE | cut -b7-8`
+set hour  = 21
+
+set SRC_DIR  = "${FP_ARCHIVE}/${ANA_STREAM}/rs/Y${year}/M${month}"
+set TAR_FILE = "${ANA_STREAM}.rst.${year}${month}${day}_${hour}z.tar"
+if ( ! -e "${SRC_DIR}/${TAR_FILE}" ) then
+    echo "ERROR: Source archive not found at ${SRC_DIR}/${TAR_FILE}"
+    exit 1
+endif
+
+set rst_files = ()
+foreach comp ( achem cabc cabr caoc catch du fvcore gocart hemco lake landice moist ni openwater pchem seaicethermo ss su )
+    set rst_files = ( $rst_files "${ANA_STREAM}.${comp}_internal_rst.${year}${month}${day}_${hour}z.nc4" )
+end
+
+tar -b 2048 -xf "${SRC_DIR}/${TAR_FILE}" --occurrence=1 $rst_files
+
+# Remap the FP restarts to the experiment grid
+# --------------------------------------------
+set RSTID = `/bin/ls *catch_internal_rst* | /bin/grep -Po '^.*(?=\.\w+_rst\.)'`
+
+$GEOSBIN/remap_restarts.py command_line -np \
+    -ymdh ${year}${month}${day}${hour} \
+    -grout C${AGCM_IM} \
+    -levsout ${AGCM_LM} \
+    -out_dir . \
+    -rst_dir . \
+    -expid $RSTID \
+    -bcvin NL3 \
+    -oceanin CS \
+    -in_bc_base $FP_BC_BASE \
+    -newid regrid \
+    -nobkg \
+    -nolcv \
+    -bcvout @LSMBCS \
+    -rs 3 \
+    -oceanout @OCEANOUT \
+    -out_bc_base @BC_BASE
+
+set chk_type = `ls -1 regrid.catch_internal_rst.${year}${month}${day}_${hour}z.nc4 | xargs /usr/bin/file -Lb --mime-type `
+set ext = bin
+if ( "$chk_type" =~ *"application/x-hdf"* ) set ext = nc4
+
+$GEOSBIN/stripname regrid.
+$GEOSBIN/stripname .${year}${month}${day}_${hour}z.${ext}
+
+# Replace the remapped catch with a spun-up catch (CATCH_SRC), if given
+# ---------------------------------------------------------------------
+if ( "$CATCH_SRC" != "" ) then
+    if ( ! -e "$CATCH_SRC" ) then
+        echo "ERROR: CATCH_SRC not found: $CATCH_SRC"
+        exit 1
+    endif
+    /bin/cp -f $CATCH_SRC catch_internal_rst
+    echo "catch_internal_rst replaced by $CATCH_SRC"
+endif
+
+# Drop the extracted FP source files and remap work directories
+# -------------------------------------------------------------
+/bin/rm -f ${ANA_STREAM}.*
+/bin/rm -rf InData OutData upper_data
+
+# Create CAP.rc and cap_restart
+# -----------------------------
+set nymd = ${year}${month}${day}
+set nhms = 210000
+echo $nymd $nhms > cap_restart
+
+set oldstring =  `grep '^\s*END_DATE:' CAP.rc`
+set newstring =  "END_DATE: ${ENDDATE} 210000"
+/bin/mv CAP.rc CAP.tmp
+cat CAP.tmp | sed -e "s?$oldstring?$newstring?g" > CAP.rc
+/bin/rm CAP.tmp
+
+endif
+
 set GIGATRAJ  = `grep '^\s*GIGATRAJ_PARCELS_FILE:'     AGCM.rc | cut -d: -f2`
 
 #######################################################################
@@ -372,6 +486,14 @@ cp     $GEOSBIN/bundleParser.py .
 cp -f  $HOMDIR/RC.ww3/mod_def.* .
 cp -f  $HOMDIR/RC.ww3/ww3*.nml .
 
+# REMIP: after a failed segment, retry with a different tau_i2s
+# -------------------------------------------------------------
+if ( $REMIP == TRUE ) then
+   set NRETRY = 0
+   if ( -e $EXPDIR/restarts/$RSTDATE/retry ) set NRETRY = `cat $EXPDIR/restarts/$RSTDATE/retry`
+   if ( $NRETRY > 0 ) sed -i "/gfdl_mp_nml/a tau_i2s = 300.00${NRETRY}" fvcore_layout.rc
+endif
+
 cat fvcore_layout.rc >> input.nml
 if (-z input.nml) then
    echo "try cat for input.nml again"
@@ -388,9 +510,60 @@ endif
 @DATAATMcp -f  $HOMDIR/MOM_dataatm .
 @CICE6cp -f  $HOMDIR/ice_in .
 
-if( $GCMEMIP == TRUE ) then
+if( $CHAINED == TRUE ) then
     cp -f  $EXPDIR/restarts/$RSTDATE/cap_restart .
     cp -f  $EXPDIR/restarts/$RSTDATE/CAP.rc .
+endif
+
+# REMIP: replay and aerosol analyses come from the stream / source of this chain
+# ------------------------------------------------------------------------------
+if ( $REMIP == TRUE ) then
+   # uncomment the replay block of this chain's source (tag in AGCM.rc: #ERA5 #M2 #M21C #FP #X_EXP)
+   switch ( $REPLAYSRC )
+      case ERA5:
+         set RTAG = ERA5
+         breaksw
+      case MERRA2:
+         set RTAG = M2
+         breaksw
+      case M21C:
+         set RTAG = M21C
+         breaksw
+      case X_EXP:
+         set RTAG = X_EXP
+         breaksw
+      default:
+         set RTAG = FP
+         breaksw
+   endsw
+   grep -q "^#${RTAG} " AGCM.rc
+   if ( $status != 0 ) then
+      echo "ERROR: no #${RTAG} replay lines in AGCM.rc for REPLAYSRC=$REPLAYSRC"
+      exit 1
+   endif
+   sed -i -E -e "s?^#${RTAG} ??" -e 's?@ANA_EXPID?'${ANA_EXPID}'?g' AGCM.rc
+   echo "REPLAY source ${REPLAYSRC}: uncommented #${RTAG} lines in AGCM.rc"
+   sed -i -E -e 's?^(\s*RECORD_FREQUENCY:\s*).*?\1240000?' \
+             -e 's?^(\s*RECORD_REF_DATE:\s*).*?\1'${STARTDATE}'?' \
+             -e 's?^(\s*RECORD_REF_TIME:\s*).*?\1210000?' AGCM.rc
+   echo "REMIP restart records: daily at 21z from ${STARTDATE}"
+   grep -q '^\s*REPLAY_ANA_EXPID:' AGCM.rc
+   if ( $status != 0 ) then
+      echo "ERROR: REMIP needs an active REPLAY_ANA_EXPID in AGCM.rc (replay experiment)"
+      exit 1
+   endif
+   if ( $REPLAYSRC == ERA5 ) then
+      set ERA5_LOCATION = /discover/nobackup/projects/gmao/osse2/stage/era5
+      sed -i -E -e 's?^(\s*REPLAY_ANA_EXPID:\s*).*?\1era5?' \
+                -e 's?^(\s*REPLAY_ANA_LOCATION:\s*).*?\1'${ERA5_LOCATION}'?' \
+                -e 's?^(\s*REPLAY_FILE:\s*).*?\1ana/L137/Y%y4/M%m2/era5-L137.ana.eta.%y4%m2%d2_%h2z.nc4?' \
+                -e 's?^(\s*REPLAY_FILE_FREQUENCY:\s*).*?\121600?' \
+                -e 's?^(\s*REPLAY_FILE_REFERENCE_TIME:\s*).*?\1000000?' AGCM.rc
+   else if ( $REPLAYSRC == FP ) then
+      sed -i -E -e 's?^(\s*REPLAY_ANA_EXPID:\s*).*?\1'${ANA_STREAM}'?' \
+                -e 's?^(\s*REPLAY_ANA_LOCATION:\s*).*?\1/discover/nobackup/projects/gmao/geos_fp_arch/'${ANA_STREAM}'?' \
+                -e 's?^(\s*REPLAY_FILE:\s*.*/)[^/.]+(\.ana\.eta)?\1'${ANA_STREAM}'\2?' AGCM.rc
+   endif
 endif
 
 set END_DATE  = `grep '^\s*END_DATE:'     CAP.rc | cut -d: -f2`
@@ -556,7 +729,7 @@ set tile_rsts = (catch catchcn route lake landice openwater saltwater seaicether
 # check if it resarts by face
 # ----------------------------------
 set rst_by_face = NO
-if( $GCMEMIP == TRUE ) then
+if( $CHAINED == TRUE ) then
    if(-e $EXPDIR/restarts/$RSTDATE/fvcore_internal_rst & -e $EXPDIR/restarts/$RSTDATE/fvcore_internal_face_1_rst) then
      echo "grid-based internal_rst and internal_face_x_rst should not co-exist"
      echo "please remove all *internal_rst except these tile-based restarts :"
@@ -645,7 +818,7 @@ if (($USE_WAVES != 0) && ($wavemodel == "WW3") ) set wavewatch = 1
 
 # Copy Restarts to Scratch Directory
 # ----------------------------------
-if( $GCMEMIP == TRUE ) then
+if( $CHAINED == TRUE ) then
     foreach rst ( $rst_file_names $monthly_chk_names )
       if(-e $EXPDIR/restarts/$RSTDATE/$rst ) cp $EXPDIR/restarts/$RSTDATE/$rst . &
     end
@@ -669,6 +842,7 @@ wait
 # ---------------------------------------------------
 set edate = e`cat cap_restart | cut -c1-8`_`cat cap_restart | cut -c10-11`z
 set numrs = `/bin/ls -1 ${EXPDIR}/restarts/*${edate}* | wc -l`
+if ( $REMIP == TRUE ) set numrs = 1
 if($numrs == 0) then
    foreach rst ( $rst_file_names )
       if( -e $rst & ! -e ${EXPDIR}/restarts/$EXPID.${rst}.${edate}.${GCMVER}.${BCTAG}_${BCRSLV} ) then
@@ -723,7 +897,7 @@ while ( $counter <= ${NUM_SGMT} )
 
 /bin/rm -f  EGRESS
 
-if( $GCMEMIP == TRUE ) then
+if( $CHAINED == TRUE ) then
     cp -f  $EXPDIR/restarts/$RSTDATE/CAP.rc .
 else
     cp -f $HOMDIR/CAP.rc .
@@ -868,14 +1042,21 @@ $GEOSBIN/construct_extdata_yaml_list.py GEOS_ChemGridComp.rc
 # Keep this due to MAPL expectation of an ExtData.rc file, but it is not actually used for anything
 touch ExtData.rc
 
-@RRTMGP_RADIATION # Move GOCART to use RRTMGP Bands
-@RRTMGP_RADIATION # -------------------------------
-@RRTMGP_RADIATION set instance_files = `/bin/ls -1 *_instance*.rc`
-@RRTMGP_RADIATION foreach instance ($instance_files)
-   @RRTMGP_RADIATION /bin/mv $instance $instance.tmp
-   @RRTMGP_RADIATION cat $instance.tmp | sed -E -e 's/(^|[^[:alnum:]_])RRTMG([^[:alnum:]_]|$)/\1RRTMGP\2/' > $instance
-   @RRTMGP_RADIATION /bin/rm $instance.tmp
-@RRTMGP_RADIATION end
+# Move GOCART to use RRTMGP Bands
+# -------------------------------
+set USE_RRTMGP_IRRAD = `grep -E '^\s*USE_RRTMGP_IRRAD:' AGCM.rc | cut -d: -f2 | awk '{print $1+0}'`
+set USE_RRTMGP_SORAD = `grep -E '^\s*USE_RRTMGP_SORAD:' AGCM.rc | cut -d: -f2 | awk '{print $1+0}'`
+if ( "$USE_RRTMGP_IRRAD" == "1" && "$USE_RRTMGP_SORAD" == "1" ) then
+   set instance_files = `/bin/ls -1 *_instance*.rc`
+   foreach instance ($instance_files)
+      /bin/mv $instance $instance.tmp
+      cat $instance.tmp | sed -E -e 's/(^|[^[:alnum:]_])RRTMG([^[:alnum:]_]|$)/\1RRTMGP\2/' > $instance
+      /bin/rm $instance.tmp
+   end
+   echo "GOCART moved to RRTMGP bands"
+else
+   echo "GOCART stays on RRTMG bands (USE_RRTMGP_IRRAD=${USE_RRTMGP_IRRAD}, USE_RRTMGP_SORAD=${USE_RRTMGP_SORAD})"
+endif
 
 # Link Boundary Conditions for Appropriate Date
 # ---------------------------------------------
@@ -999,6 +1180,17 @@ if( $REPLAY_MODE == 'Exact' | $REPLAY_MODE == 'Regular' ) then
      /bin/ln -sf ${ANA_LOCATION}/${REPLAY_FILE_TYPE} .
      /bin/ln -sf ${ANA_LOCATION}/${REPLAY_FILE09_TYPE} .
 
+     # ERA5 replay: the analyses must be staged on disk readable from the
+     # compute nodes (not /css); stop before the model starts if any is missing
+     # -------------------------------------------------------------------------
+     if ( "$ANA_EXPID" =~ *era5* ) then
+        $GEOSBIN/check_era5.sh $ANA_LOCATION ./cap_restart ./CAP.rc
+        if ( $status != 0 ) then
+           echo "ERA5 analyses are not staged locally; stopping before the model starts"
+           exit 1
+        endif
+     endif
+
 endif
 
 # Establish safe default number of OpenMP threads
@@ -1107,6 +1299,17 @@ set run_status = $status
 
 if ($run_status != 0) then
    echo "GEOSgcm.x failed with return code $run_status"
+   if ( $REMIP == TRUE ) then
+      set NR = 0
+      if ( -e $EXPDIR/restarts/$RSTDATE/retry ) set NR = `cat $EXPDIR/restarts/$RSTDATE/retry`
+      @ NR = $NR + 1
+      if ( $NR <= 3 ) then
+         echo $NR > $EXPDIR/restarts/$RSTDATE/retry
+         echo "REMIP: resubmitting $RSTDATE with retry $NR"
+         cd $HOMDIR
+         @BATCH_CMD $HOMDIR/gcm_run.j$RSTDATE
+      endif
+   endif
    exit $run_status
 endif
 
@@ -1219,8 +1422,32 @@ set edate  = e`awk '{print $1}' cap_restart`_`awk '{print $2}' cap_restart | cut
 
 # Move Intermediate Checkpoints to RESTARTS directory
 # ---------------------------------------------------
-set   checkpoints  =    `/bin/ls -1 *_checkpoint.*`
-if( $#checkpoints != 0 ) /bin/mv -f *_checkpoint.* ${EXPDIR}/restarts
+if ( $REMIP == TRUE ) then
+   # REMIP: give intermediate (dated) checkpoints full restart names so that
+   # the KEEPDATES handling below can find them by date
+   set nonomatch
+   set intermediate_checkpoints = ( *_checkpoint.* )
+   unset nonomatch
+   if ( -e "$intermediate_checkpoints[1]" ) then
+      foreach checkpoint ($intermediate_checkpoints)
+         set chk_type = `/usr/bin/file -Lb --mime-type $checkpoint`
+         if ( "$chk_type" =~ *"application/octet-stream"* ) then
+            set ext = bin
+         else
+            set ext = nc4
+         endif
+         # e.g. fvcore_internal_checkpoint.20251129_2100z.nc4 -> HHMMz becomes HHz
+         set raw_date  = `echo $checkpoint | awk -F. '{print $(NF-1)}'`
+         set file_date = `echo $raw_date | sed 's/[0-9][0-9]z$/z/'`
+         set chk_base  = `echo $checkpoint | awk -F. '{print $1}'`
+         set rst_base  = `echo $chk_base | sed 's/_checkpoint$/_rst/'`
+         /bin/mv -f $checkpoint ${EXPDIR}/restarts/${EXPID}.${rst_base}.e${file_date}.${GCMVER}.${BCTAG}_${BCRSLV}.${ext}
+      end
+   endif
+else
+   set   checkpoints  =    `/bin/ls -1 *_checkpoint.*`
+   if( $#checkpoints != 0 ) /bin/mv -f *_checkpoint.* ${EXPDIR}/restarts
+endif
 
 
 # Rename Final Checkpoints for Archive
@@ -1283,11 +1510,43 @@ endif
 # TAR ARCHIVED RESTARTS
 # ---------------------
 cd $EXPDIR/restarts
-if( $FSEGMENT == 00000000 ) then
+if( $FSEGMENT == 00000000 & $REMIP != TRUE ) then
         @DATAOCEAN tar cf  restarts.${edate}.tar $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}.*
         @COUPLED tar cvf  restarts.${edate}.tar $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}.* RESTART.${edate}
      /bin/rm -rf `/bin/ls -d -1     $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}.*`
         @COUPLED /bin/rm -rf RESTART.${edate}
+endif
+
+# REMIP: keep only the 21z restarts listed in KEEPDATES (tarred), drop the rest
+# -----------------------------------------------------------------------------
+if ( $REMIP == TRUE ) then
+   set dd   = $nymdc
+   set dend = `awk '{print $1}' $SCRDIR/cap_restart`
+   while ( $dd < $dend )
+      set dt2 = `$GEOSBIN/tick $dd 210000 86400`
+      set dd  = $dt2[1]
+      if ( $CATCH_ONLY == 1 ) then
+         set nonomatch
+         set cf = ( $EXPID.catch_internal_rst.e${dd}_21z.* )
+         unset nonomatch
+         if ( -e "$cf[1]" ) then
+            mkdir -p $EXPDIR/restarts/catch
+            /bin/mv $cf[1] $EXPDIR/restarts/catch/
+         endif
+      endif
+      set nonomatch
+      set flist = ( $EXPID.*.e${dd}_21z.* )
+      unset nonomatch
+      if ( -e "$flist[1]" ) then
+         set keepit = 0
+         foreach k ( $KEEPDATES )
+            if ( $k == $dd ) set keepit = 1
+         end
+         if ( $keepit == 1 ) tar cf restarts.e${dd}_21z.tar $flist
+         /bin/rm -f $flist
+      endif
+   end
+   find . -maxdepth 1 -name "${EXPID}.*.e*z.*" ! -name "*_21z.*" -delete
 endif
 
 
@@ -1381,7 +1640,7 @@ end   # end of segment loop; remain in $SCRDIR
 #                              Re-Submit Job
 #######################################################################
 
-if( $GCMEMIP == TRUE ) then
+if( $CHAINED == TRUE ) then
      foreach rst ( `/bin/ls -1 *_rst` )
         /bin/rm -f $EXPDIR/restarts/$RSTDATE/$rst
      end
@@ -1391,6 +1650,7 @@ if( $GCMEMIP == TRUE ) then
      end
      wait
      cp cap_restart $EXPDIR/restarts/$RSTDATE/cap_restart
+     if( $REMIP == TRUE & $rc == 0 ) /bin/rm -f $EXPDIR/restarts/$RSTDATE/retry
 else
      foreach rst ( `/bin/ls -1 *_rst` )
         /bin/rm -f $EXPDIR/$rst
@@ -1413,8 +1673,13 @@ endif
 @COUPLED cp -rf RESTART $EXPDIR
 
 if ( $rc == 0 ) then
+      if ( $REMIP == TRUE ) /bin/rm -rf $SCRDIR/*
       cd  $HOMDIR
-      if ( $GCMEMIP == TRUE ) then
+      if ( $REMIP == TRUE & $capdate >= $enddate ) then
+          /bin/rm -f $EXPDIR/restarts/$RSTDATE/*_rst
+          echo "REMIP chain $RSTDATE finished at $capdate"
+      endif
+      if ( $CHAINED == TRUE ) then
           if( $capdate < $enddate ) @BATCH_CMD $HOMDIR/gcm_run.j$RSTDATE
           else
           if( $capdate < $enddate ) @BATCH_CMD $HOMDIR/gcm_run.j

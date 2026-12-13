@@ -101,3 +101,16 @@ fixture decisions (`../../../../docs/decisions.md` in the fixture).
   site (`gcm_setup`, "Architecture Specific Variables").
 - Likely reason: *Inferred:* the same script is used at several centres, and
   each needs its own paths and batch dialect.
+
+### REMIP is a separate mode from EMIP
+- Pattern: `gcm_run.j` has two chained-run flags, `GCMEMIP` and `REMIP`, and a shared
+  `CHAINED` test for the per-`RSTDATE` layout. `gcm_remip.setup` fills the REMIP
+  placeholders in per-month copies, like `gcm_emip.setup` does for EMIP.
+- Likely reason: *Inferred:* the case script that REMIP came from reused `GCMEMIP` for its
+  own purpose, which would change the meaning of the existing EMIP flow. Separate flags
+  keep both flows working in one template.
+- The analysis stream is chosen at setup time, from what the archive holds for the whole
+  chain, rather than from a date rule in the run script. *Inferred:* a date rule breaks when
+  a stream has gaps or a newer stream appears.
+- `gcm_forecast_remip.py` takes the run label as an option instead of a fixed
+  directory name, so several runs can share one experiment's `forecasts/`.

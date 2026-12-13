@@ -58,7 +58,8 @@ is installed (`*.tmpl` and three resource files to `etc/`; listed scripts to `bi
 |---|---|---|
 | Programs | `GEOSgcm.F90` -> `GEOSgcm.x` (links `GEOSgcm_GridComp`, ESMF, OpenMP; jemalloc when found); `idfupd.F90` -> `idfupd.x` | `bin/` |
 | Setup scripts (csh; `configure_file(... @ONLY)`) | `gcm_setup`, `gmichem_setup`, `geoschemchem_setup`, `stratchem_setup`, `set_resolution_params.csh` | `bin/` |
-| Other setup scripts | `gcm_forecast.setup`, `gcm_emip.setup` (csh), `scm_setup` (bash) | `bin/` (copied verbatim) |
+| Other setup scripts | `gcm_forecast.setup`, `gcm_emip.setup` (csh), `scm_setup` (bash); `gcm_remip.setup` (bash; filled by `gcm_setup`, see 7.3) | `bin/` |
+| REMIP tools | `gcm_forecast_remip.py`, `scorecard.py` (python3), `check_era5.sh` (bash) | `bin/` (copied verbatim) |
 | Job scripts filled by `gcm_setup` | `gcm_run.j`, `gcm_regress.j`, `gcm_post.j`, `gcm_archive.j`, `gcm_quickplot.csh`, `gcm_moveplot.j` (`gcm_setup`, `FILES` list) | `bin/` |
 | Job scripts filled elsewhere | `scm_run.j` (by `scm_setup`); `gcm_quickstat.j` (by `quickstat` in fixture `src/Shared/@GMAO_Shared/@GEOS_Util/plots`, which copies it to `gcm_quickstat.tmpl`) | `bin/` |
 | Job-script templates | `gcm_plot.tmpl`, `gcm_forecast.tmpl`, `linkbcs.tmpl` | `etc/` (`*.tmpl` glob) |
@@ -300,6 +301,14 @@ csh script generated into HOMDIR. Sections are the banner titles.
 
 `GCMEMIP` (set by `gcm_emip.setup`, which makes `gcm_run.j<YYYYMM>` copies) switches the
 restart directory to `$EXPDIR/restarts/<YYYYMM>` and adds a site-specific regridding block.
+`REMIP` (set by `gcm_remip.setup`, 7.3) uses the same per-`RSTDATE` layout; both
+set `CHAINED` in `gcm_run.j`, which the shared parts test. The EMIP-only part tests
+`GCMEMIP`; the REMIP-only parts (start from a GEOS-FP restart, `AGCM.rc` replay keys,
+retry with `tau_i2s`, keep-date restart tars, catch-only archive in
+`$EXPDIR/restarts/catch`) test `REMIP`. These placeholders (`@RSTDATE`, `@GCMEMIP`, `@REMIP`,
+`@STARTDATE`, `@ENDDATE`, `@ANASTREAM`, `@REPLAYSRC`, `@KEEPDATES`, `@CATCHSRC`,
+`@CATCHONLY`) are left open by `gcm_setup` on purpose; `gcm_emip.setup` and
+`gcm_remip.setup` fill them in each `gcm_run.j<YYYYMM>` copy.
 
 ## 7. Variants and companion scripts
 
@@ -314,6 +323,43 @@ turn `ENABLE_GMICHEM`, `ENABLE_STRATCHEM`, `ENABLE_GEOSCHEM`, `ENABLE_ACHEM`,
 `diff gcm_setup <variant>` differs in about 575, 256 and 181 lines. Each also
 contains the Open MPI `coll ^han` setting (one occurrence in each of the four;
 none in `scm_setup`).
+
+### 7.3 REMIP: chained replay runs, forecasts and scorecards
+`gcm_remip.setup [-s] [-r FP|ERA5] YYYYMM ...` (written into `$HOMDIR` by `gcm_setup`;
+`@BATCH_CMD` and `@GEOSBIN` filled) makes one `gcm_run.j<YYYYMM>` per month: start 21z
+on the penultimate day of the previous month, end 21z on the 21st, restarts kept for
+`KEEPDATES` (the day before the 1st, then the 3rd, 6th, 9th, 12th, 15th). It also
+writes `$HOMDIR/remip_chains.txt` (`TAG START END STREAM REPLAYSRC`) and copies
+`gcm_forecast_remip.py` and `scorecard.py` to `$EXPDIR/forecasts`.
+
+Stream choice (`REMIP_STREAMS`, default `f544_fp f5430_fp f5421_fpp`, newest first):
+the first stream that has the 21z restart tar at the start date (walking back up to
+20 days when it has none that day) and every hourly `ana.eta` file of the window.
+`OV_STREAM` overrides the list but is checked the same way. Archive coverage when
+this was written (`/discover/nobackup/projects/gmao/geos_fp_arch`):
+
+| Stream | `ana.eta` | full restarts (21z) |
+|---|---|---|
+| `f5421_fpp` | Feb 2025 to Jan 2026; then only 1 Feb, 30 Apr 21z-23z, May, 1-2 Jun 2026 | 14th and 28th of each month to Jan 2026, 14 May 2026 |
+| `f5430_fp` | 28 Jan 2026 15z onward, continuous | daily from 28 Jan 2026 |
+| `f544_fp` | 18 Nov 2026 onward | daily from 18 Nov 2026 |
+
+`-r ERA5` reads the analyses staged in `/discover/nobackup/projects/gmao/osse2/stage/era5`
+(6-hourly, `ana/L137/Y%y4/M%m2/era5-L137.ana.eta.*`); the chain is skipped when a file
+of the window is missing. The restart always comes from the chosen FP stream.
+At run time `gcm_run.j` rewrites the active `REPLAY_ANA_EXPID`, `REPLAY_ANA_LOCATION`
+and `REPLAY_FILE` keys of `AGCM.rc` for the stream or for ERA5, and `check_era5.sh`
+stops the job before the model starts if a staged ERA5 file is missing.
+
+`gcm_forecast_remip.py <BDATE> [EDATE] [FREQ_DAYS] [--days N] [--label NAME]
+[--stats-only|--dry-run|--force|--delete]` makes the forecast and stats jobs for each
+date under `$EXPDIR/forecasts/<label>` (default label: the experiment id). The stream
+and replay source come from `remip_chains.txt`, else the newest candidate with an
+analysis for that date. Boundary data (`BCSDIR`, `SSTDIR`, `BCRSLV`, `EMISSIONS`) are
+read from `gcm_run.j`; `FP_ARCHIVE`, `ERA5_STAGE`, `ERA5_PL_DIR` and `FCST_CLIM_DIR`
+override the data locations. `--dry-run` still creates the label directory.
+`scorecard.py --base <dir> --exp <dir> [--month YYYYMM] [--days N]` compares the
+`ERA5_ERA5` stats of two label directories and publishes under `REMIP_PUBROOT`.
 
 ### 7.2 Other scripts
 - `scm_setup` (bash): single-column-model experiments, with its own `sedfile.SCM`; fills `scm_run.j`.
@@ -415,3 +461,11 @@ target. CI workflows are listed in [AGENTS.md](../AGENTS.md).
    `@MOM6`. Which file is the MOM5 edit in `gcm_run.j` meant to act on?
 10. `.github/workflows/push-to-v12.yml` runs on pushes to
     `feature/sdrabenh/gcm_v12` and opens a pull request to `release/MAPL-v3`.
+11. `gcm_setup` has no `@GCMEMIP` or `@RSTDATE` substitution; they stay open in
+    `gcm_run.j` until `gcm_emip.setup` or `gcm_remip.setup` fills them, so a normal run
+    sees the literal text. The REMIP placeholders follow the same pattern.
+12. The REMIP case script this was merged from also fetched and remapped restarts for
+    ordinary (non-chained) runs when none existed, from `REPLAY_ANA_LOCATION`. That block
+    is not in the merged `gcm_run.j`, since it would act on every non-chained run.
+13. `gcm_forecast_remip.py` takes the boundary data from `gcm_run.j`; the case script it
+    came from used fixed `NL3` tiles (`BCSDIR`) while the run used `v14`.
