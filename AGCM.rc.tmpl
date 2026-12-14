@@ -74,16 +74,16 @@ DYCORE: @DYCORE
 ###########################################################
 
 ###########################################################
-# limit advected tracers in forecast
-EXCLUDE_ADVECTION_TRACERS: ALWAYS
-EXCLUDE_ADVECTION_TRACERS_LIST:
-PCHEM::OX
-PCHEM::N2O
-PCHEM::CFC11
-PCHEM::CFC12
-PCHEM::HCFC22
-PCHEM::CH4
-::
+# limit advected tracers in forecast (LUGH only)
+#@MODEL_LUGH EXCLUDE_ADVECTION_TRACERS: ALWAYS
+#@MODEL_LUGH EXCLUDE_ADVECTION_TRACERS_LIST:
+#@MODEL_LUGH PCHEM::OX
+#@MODEL_LUGH PCHEM::N2O
+#@MODEL_LUGH PCHEM::CFC11
+#@MODEL_LUGH PCHEM::CFC12
+#@MODEL_LUGH PCHEM::HCFC22
+#@MODEL_LUGH PCHEM::CH4
+#@MODEL_LUGH ::
 ###########################################################
 
 ###########################################################
