@@ -69,6 +69,21 @@ UW_DT: @CONV_DT
 # dynamics options
 # ----------------------------------------
 DYCORE: @DYCORE
+#DYCORE: FV3+ADV
+#AdvCore_Advection: 1
+###########################################################
+
+###########################################################
+# limit advected tracers in forecast (LUGH only)
+#@MODEL_LUGH EXCLUDE_ADVECTION_TRACERS: ALWAYS
+#@MODEL_LUGH EXCLUDE_ADVECTION_TRACERS_LIST:
+#@MODEL_LUGH PCHEM::OX
+#@MODEL_LUGH PCHEM::N2O
+#@MODEL_LUGH PCHEM::CFC11
+#@MODEL_LUGH PCHEM::CFC12
+#@MODEL_LUGH PCHEM::HCFC22
+#@MODEL_LUGH PCHEM::CH4
+#@MODEL_LUGH ::
 ###########################################################
 
 ###########################################################
@@ -84,56 +99,36 @@ ORBIT_ANAL2B: .TRUE.
 ###########################################################
 
 ###########################################################
-# BACM_1M microphysics options
+# Model configuration
 # ----------------------------------------
-@BACM_1M_CLDMICR_OPTION: BACM_1M
+# LM = 72 is always JASON (no MODEL_CONFIG line). Otherwise the default is KROK; LUGH is opt-in.
+# KROK and LUGH share GFDL_1M (GFDL_MP_PLID 10 hPa), RRTMGP, hydrostatic FV3 up to C720; they differ in
+# turbulence (KROK Lock-Louis, LUGH SHOC-MF+EDMF), shallow convection (KROK UW, LUGH none) and SEQUENTIAL_PHYSICS default (KROK 0, LUGH 2).
+# Keys below this line override the config defaults. Per-component settings: JASON_CONFIG, KROK_CONFIG, LUGH_CONFIG (see GEOS_ConfigMod.F90 in GMAO_Shared).
+#@MODEL_KROK MODEL_CONFIG: KROK
+#@MODEL_LUGH MODEL_CONFIG: LUGH
+###########################################################
+
+# ----------------------------------------
 ###########################################################
 
 ###########################################################
-# GFDL_1M microphysics options
+# CLD microphysics options
 # ----------------------------------------
-@GFDL_1M_CLDMICR_OPTION: GFDL_1M
-#Restrict GFDL-MP below 1 hPa
-@GFDL_1M_GFDL_MP_KLID: @KLID
-###########################################################
-
-###########################################################
-# MGB2_2M microphysics options
-# ----------------------------------------
-@MGB2_2M_CLDMICR_OPTION: MGB2_2M
 ###########################################################
 
 ###########################################################
 # SHOC-MF options
 # ----------------------------------------
-@SHALLOW_SHOCSHALLOW_OPTION: NONE
-@SHALLOW_SHOCTURBULENCE_DO_SHOC: 1
-@SHALLOW_SHOCEDMF_DOMF: 1
-@SHALLOW_SHOCPDFSHAPE: 6
-@SHALLOW_SHOCEDMF_ALPHAW: 0.07
-@SHALLOW_SHOCEDMF_ENT0: 0.40
-@SHALLOW_SHOCEDMF_ENTUFAC: 1.2
-@SHALLOW_SHOCEDMF_L0FAC: 11.0
-@SHALLOW_SHOCTURBULENCE_SHC_LENFAC1: 8.0
-@SHALLOW_SHOCTURBULENCE_SHC_LENFAC2: 2.0
-@SHALLOW_SHOCTURBULENCE_SHC_LENFAC3: 1.0
 ###########################################################
 
 ###########################################################
 # UW shallow cumulus options
 # ----------------------------------------
-@SHALLOW_UWSHALLOW_OPTION: UW
-#JASON_UW: .FALSE.
-#JASON_MFD_SC: .FALSE.
-#JASON_PBL_SC: .FALSE.
-#JASON_BELJAARS: .FALSE.
-#JASON_LOUIS: .FALSE.
-#JASON_LOCK: .FALSE.
-#TURBULENCE_TPFAC: 0.0
 ###########################################################
 
 ###########################################################
-# convection scheme options
+# CNV scheme options
 # ----------------------------------------
 CONVPAR_OPTION: @CONVPAR_OPTION
 # Convective plumes to be activated (1 true, 0 false)
@@ -152,7 +147,6 @@ CLOSURE_CONGESTUS: 3
 ###########################################################
 # TRB/GWD Parameterization
 # ------------------------
-HGT_SURFACE: 0.0
 NCAR_NRDG: @NCAR_NRDG
 # The below settings are only for v15 BCs currently being tested
 # with v2 topo
@@ -425,23 +419,21 @@ RECORD_REF_TIME: >>>REFTIME<<< >>>FCSTIME<<<
 
 # Regular REPLAY to GEOS-FP
 # -------------------------
-#FP REPLAY_ANA_EXPID: f5295_fp
-#FP REPLAY_ANA_LOCATION: /discover/nobackup/projects/gmao/geos_fp_arch/f5295_fp
+#FP REPLAY_ANA_EXPID: f5430_fp
+#FP REPLAY_ANA_LOCATION: /discover/nobackup/projects/gmao/geos_fp_arch/f5430_fp
 #FP REPLAY_MODE: Regular
-#FP REPLAY_FILE: ana/Y%y4/M%m2/f5295_fp.ana.eta.%y4%m2%d2_%h2%n2z.nc4
+#FP REPLAY_FILE: ana/Y%y4/M%m2/f5430_fp.ana.eta.%y4%m2%d2_%h2%n2z.nc4
 
-# Regular REPLAY to ERA5
-# ----------------------
-#ERA5 REPLAY_MODE: Regular
-#ERA5 REPLAY_FILE_FREQUENCY: 21600
-#ERA5 REPLAY_FILE_REFERENCE_TIME: 000000
+# Regular REPLAY to ERA5 (stage era5 files from /css/era5/ana to /discover/nobackup/projects/gmao/osse2/stage/era5
+# ----------------------------------------------------------------------------------------------------------------
 #ERA5 REPLAY_ANA_EXPID: era5
-#ERA5 REPLAY_ANA_LOCATION: /css/era5
-#ERA5 REPLAY_FILE: ana/L137/Y%y4/M%m2/era5-L137.ana.eta.%y4%m2%d2_%h2z.nc4
+#ERA5 REPLAY_ANA_LOCATION: /discover/nobackup/projects/gmao/osse2/stage/era5
+#ERA5 REPLAY_MODE: Regular
+#ERA5 REPLAY_FILE: ana/L137/Y%y4/M%m2/era5-L137.ana.eta.%y4%m2%d2_%h2z.nc4                     
+#ERA5 REPLAY_FILE_FREQUENCY: 21600                                                             
+#ERA5 REPLAY_FILE_REFERENCE_TIME: 000000
 #ERA5 REPLAY_O3: NO
 #ERA5 MKIAU_JCAP: 62
-#ERA5 REPLAY_DAMPBEG:  500.0
-#ERA5 REPLAY_DAMPEND: 5000.0
 
 #   4DIAU (recreate analysis tendency on the fly)
 #   ---------------------------------------------
@@ -492,25 +484,17 @@ RECORD_REF_TIME: >>>REFTIME<<< >>>FCSTIME<<<
 #   REPLAY_V:  YES or NO    #  (Default: YES)
 #   REPLAY_T:  YES or NO    #  (Default: YES)
 #   REPLAY_QV: YES or NO    #  (Default: YES)
-@REGULAR_REPLAY_GMAO   REPLAY_O3: YES or NO    #  (Default: YES)
-@REGULAR_REPLAY_NCEP   REPLAY_O3: YES or NO    #  (Default: YES)
-@REGULAR_REPLAY_ECMWF  REPLAY_O3: YES or NO    #  (Default: YES)
+#   REPLAY_O3: YES or NO    #  (Default: YES)
 #   REPLAY_TS: YES or NO    #  (Default:  NO)
 #
 #   Regular REPLAY Remapping and Blending Variables
 #   -----------------------------------------------
 #   REPLAY_REMAP:    YES    #  Default = YES,  Remap ANA Data to BKG Topography
-@REGULAR_REPLAY_ECMWF  REPLAY_DAMPBEG: 1000.0  #  Default =  1,   Linearly Damp Increments between DAMPBEG & DAMPEND (Pascals)
-@REGULAR_REPLAY_ECMWF  REPLAY_DAMPEND: 5000.0  #  Default =  1,   Linearly Damp Increments between DAMPBEG & DAMPEND (Pascals)
-@REGULAR_REPLAY_GMAO   REPLAY_DAMPBEG:  100.0  #  Default =  1,   Linearly Damp Increments between DAMPBEG & DAMPEND (Pascals)
-@REGULAR_REPLAY_GMAO   REPLAY_DAMPEND: 5000.0  #  Default =  1,   Linearly Damp Increments between DAMPBEG & DAMPEND (Pascals)
-@REGULAR_REPLAY_NCEP   REPLAY_DAMPBEG: 1000.0  #  Default =  1,   Linearly Damp Increments between DAMPBEG & DAMPEND (Pascals)
-@REGULAR_REPLAY_NCEP   REPLAY_DAMPEND: 5000.0  #  Default =  1,   Linearly Damp Increments between DAMPBEG & DAMPEND (Pascals)
 @REGULAR_REPLAY   REPLAY_SHUTOFF: 21600   #  ShutOff Replay after 6-hours of Integration
 @REGULAR_REPLAY   REPLAY_WINDFIX: YES     #  Apply windfix to force vertically-integrated analysis divergence increment to zero
 #
 #   REPLAY_BLEND_QV_AT_TP: .FALSE. #  Default = FALSE,  Blend QV to BKG upwards from tropopause
-#
+#   REPLAY_BLEND_AT_PBL: .FALSE. #  Default = FALSE, when .TRUE. this disables replay in the PBL
 #
 ##############################################################################################
 ####                               Intermittent Replay Options                            ####
@@ -954,6 +938,7 @@ HCFC22_FRIENDLIES: DYNAMICS:TURBULENCE:MOIST
 
 # Set RADIATION Parameterizations
 # -------------------------------
+
 @RRTMGP_RADIATION USE_RRTMGP_IRRAD: 1.0
 @RRTMGP_RADIATION USE_RRTMGP_SORAD: 1.0
 @RRTMGP_RADIATION RRTMGP_GAS_LW: ExtData/g5gcm/radiation/RRTMGP/v1.8/rrtmgp-gas-lw-g128.nc
@@ -961,7 +946,7 @@ HCFC22_FRIENDLIES: DYNAMICS:TURBULENCE:MOIST
 @RRTMGP_RADIATION RRTMGP_CLOUD_OPTICS_LW: ExtData/g5gcm/radiation/RRTMGP/v1.8/rrtmgp-clouds-lw.nc
 @RRTMGP_RADIATION RRTMGP_CLOUD_OPTICS_SW: ExtData/g5gcm/radiation/RRTMGP/v1.8/rrtmgp-clouds-sw.nc
 @RRTMGP_RADIATION SOLAR_LB_MAX_PASSES: 10
-
+ 
 @RRTMG_RADIATION USE_RRTMG_IRRAD: 1.0
 @RRTMG_RADIATION USE_RRTMG_SORAD: 1.0
 
