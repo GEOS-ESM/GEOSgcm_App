@@ -1042,21 +1042,14 @@ $GEOSBIN/construct_extdata_yaml_list.py GEOS_ChemGridComp.rc
 # Keep this due to MAPL expectation of an ExtData.rc file, but it is not actually used for anything
 touch ExtData.rc
 
-# Move GOCART to use RRTMGP Bands
-# -------------------------------
-set USE_RRTMGP_IRRAD = `grep -E '^\s*USE_RRTMGP_IRRAD:' AGCM.rc | cut -d: -f2 | awk '{print $1+0}'`
-set USE_RRTMGP_SORAD = `grep -E '^\s*USE_RRTMGP_SORAD:' AGCM.rc | cut -d: -f2 | awk '{print $1+0}'`
-if ( "$USE_RRTMGP_IRRAD" == "1" && "$USE_RRTMGP_SORAD" == "1" ) then
-   set instance_files = `/bin/ls -1 *_instance*.rc`
-   foreach instance ($instance_files)
-      /bin/mv $instance $instance.tmp
-      cat $instance.tmp | sed -E -e 's/(^|[^[:alnum:]_])RRTMG([^[:alnum:]_]|$)/\1RRTMGP\2/' > $instance
-      /bin/rm $instance.tmp
-   end
-   echo "GOCART moved to RRTMGP bands"
-else
-   echo "GOCART stays on RRTMG bands (USE_RRTMGP_IRRAD=${USE_RRTMGP_IRRAD}, USE_RRTMGP_SORAD=${USE_RRTMGP_SORAD})"
-endif
+@RRTMGP_RADIATION # Move GOCART to use RRTMGP Bands
+@RRTMGP_RADIATION # -------------------------------
+@RRTMGP_RADIATION set instance_files = `/bin/ls -1 *_instance*.rc`
+@RRTMGP_RADIATION foreach instance ($instance_files)
+   @RRTMGP_RADIATION /bin/mv $instance $instance.tmp
+   @RRTMGP_RADIATION cat $instance.tmp | sed -E -e 's/(^|[^[:alnum:]_])RRTMG([^[:alnum:]_]|$)/\1RRTMGP\2/' > $instance
+   @RRTMGP_RADIATION /bin/rm $instance.tmp
+@RRTMGP_RADIATION end
 
 # Link Boundary Conditions for Appropriate Date
 # ---------------------------------------------

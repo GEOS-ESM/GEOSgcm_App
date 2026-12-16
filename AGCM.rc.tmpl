@@ -75,15 +75,15 @@ DYCORE: @DYCORE
 
 ###########################################################
 # limit advected tracers in forecast (LUGH only)
-#@MODEL_LUGH EXCLUDE_ADVECTION_TRACERS: ALWAYS
-#@MODEL_LUGH EXCLUDE_ADVECTION_TRACERS_LIST:
-#@MODEL_LUGH PCHEM::OX
-#@MODEL_LUGH PCHEM::N2O
-#@MODEL_LUGH PCHEM::CFC11
-#@MODEL_LUGH PCHEM::CFC12
-#@MODEL_LUGH PCHEM::HCFC22
-#@MODEL_LUGH PCHEM::CH4
-#@MODEL_LUGH ::
+@MODEL_LUGH EXCLUDE_ADVECTION_TRACERS: ALWAYS
+@MODEL_LUGH EXCLUDE_ADVECTION_TRACERS_LIST:
+@MODEL_LUGH PCHEM::OX
+@MODEL_LUGH PCHEM::N2O
+@MODEL_LUGH PCHEM::CFC11
+@MODEL_LUGH PCHEM::CFC12
+@MODEL_LUGH PCHEM::HCFC22
+@MODEL_LUGH PCHEM::CH4
+@MODEL_LUGH ::
 ###########################################################
 
 ###########################################################
@@ -105,11 +105,8 @@ ORBIT_ANAL2B: .TRUE.
 # KROK and LUGH share GFDL_1M (GFDL_MP_PLID 10 hPa), RRTMGP, hydrostatic FV3 up to C720; they differ in
 # turbulence (KROK Lock-Louis, LUGH SHOC-MF+EDMF), shallow convection (KROK UW, LUGH none) and SEQUENTIAL_PHYSICS default (KROK 0, LUGH 2).
 # Keys below this line override the config defaults. Per-component settings: JASON_CONFIG, KROK_CONFIG, LUGH_CONFIG (see GEOS_ConfigMod.F90 in GMAO_Shared).
-#@MODEL_KROK MODEL_CONFIG: KROK
-#@MODEL_LUGH MODEL_CONFIG: LUGH
-###########################################################
-
-# ----------------------------------------
+@MODEL_KROK MODEL_CONFIG: KROK
+@MODEL_LUGH MODEL_CONFIG: LUGH
 ###########################################################
 
 ###########################################################

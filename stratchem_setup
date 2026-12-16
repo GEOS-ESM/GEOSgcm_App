@@ -332,6 +332,8 @@ endif
 #                 Choose model configuration (KROK or LUGH)
 #######################################################################
 
+ASKMC:
+
 # LM == 72 is always JASON (no prompt, no MODEL_CONFIG line).
 # MODEL_LUGH / MODEL_KROK are comment markers for AGCM.rc.tmpl:
 # "#" keeps the line commented, "" activates it.
@@ -342,10 +344,15 @@ if ( $AGCM_LM != 72 ) then
    set MODEL_CONFIG = "KROK"
    if ( $AGCM_LM == 91 | $AGCM_LM == 137 | $AGCM_LM == 181 ) then
       echo "Enter the ${C1}Model configuration${CN}: ${C2}KROK${CN} (Default) or ${C2}LUGH${CN}"
-      set MODEL_CONFIG_IN = $<
-      if( .$MODEL_CONFIG_IN != . ) then
-         set MODEL_CONFIG_IN = `echo $MODEL_CONFIG_IN | tr "[:lower:]" "[:upper:]"`
-         if( "$MODEL_CONFIG_IN" == "LUGH" ) set MODEL_CONFIG = "LUGH"
+      set MODEL_CONFIG_IN = "$<"
+      if ( "$MODEL_CONFIG_IN" != "" ) then
+         set MODEL_CONFIG_IN = "`printf '%s\n' $MODEL_CONFIG_IN:q | tr '[:lower:]' '[:upper:]'`"
+         if ( "$MODEL_CONFIG_IN" != "KROK" && "$MODEL_CONFIG_IN" != "LUGH" ) then
+            echo
+            echo "${C1}Model configuration${CN} must be ${C2}KROK${CN} or ${C2}LUGH${CN}!"
+            goto ASKMC
+         endif
+         set MODEL_CONFIG = "$MODEL_CONFIG_IN"
       endif
    endif
    if ( "$MODEL_CONFIG" == "LUGH" ) then
@@ -360,7 +367,7 @@ endif
 #######################################################################
 
 # RRTMG at L72 (JASON); RRTMGP at every other LM (KROK and LUGH).
-# The RRTMGP keys in AGCM.rc also drive the GOCART RRTMG->RRTMGP switch in gcm_run.j.
+# @RRTMGP_RADIATION also drives the GOCART RRTMG->RRTMGP switch in gcm_run.j.
 if ( $AGCM_LM == 72 ) then
    set RRTMG_RADIATION = ""
    set RRTMGP_RADIATION = "#DELETE"
@@ -2494,8 +2501,8 @@ s?@USE_DATA_ATM4OCN?$USE_DATA_ATM4OCN?g
 
 s?@RRTMG_RADIATION?$RRTMG_RADIATION?g
 s?@RRTMGP_RADIATION?$RRTMGP_RADIATION?g
-s?#@MODEL_LUGH?$MODEL_LUGH?g
-s?#@MODEL_KROK?$MODEL_KROK?g
+s?@MODEL_LUGH?$MODEL_LUGH?g
+s?@MODEL_KROK?$MODEL_KROK?g
 
 EOF
 
@@ -2894,17 +2901,23 @@ endif
 # ---------------------------
 if( $AERO_PROVIDER == GOCART2G ) then
 
-    # Switch GOCART2G tuning coefficients to L072 values if needed
-    # -------------------------------------------------------------
-    if( $AGCM_LM == 72 ) then
-        foreach file ($EXPDIR/RC/DU2G_instance_DU.rc $EXPDIR/RC/SS2G_instance_SS.rc)
-            /bin/mv $file $EXPDIR/RC/dummy
-            sed -e 's/^\(.*# L181\)/#\1/' \
-                -e 's/^#\(.*# L072\)/\1/' \
-                $EXPDIR/RC/dummy > $file
-        end
-        /bin/rm -f $EXPDIR/RC/dummy
-    endif
+    # Select the GOCART2G tuning coefficients labelled for this number of levels (L072, L091, L137, L181)
+    # ---------------------------------------------------------------------------------------------------
+    # A level count without a label keeps the file default (the L181 values).
+    set LLAB = `printf "L%03d" $AGCM_LM`
+    foreach file ($EXPDIR/RC/DU2G_instance_DU.rc $EXPDIR/RC/SS2G_instance_SS.rc \
+                  $EXPDIR/RC/AMIP/DU2G_instance_DU.rc $EXPDIR/RC/AMIP/SS2G_instance_SS.rc \
+                  $EXPDIR/RC/AMIP.20C/DU2G_instance_DU.rc $EXPDIR/RC/AMIP.20C/SS2G_instance_SS.rc)
+        if( -e $file && ! -l $file ) then
+            if( `grep -c "# $LLAB " $file` > 0 ) then
+                /bin/mv $file $EXPDIR/RC/dummy
+                sed -e 's/^\([^#].*# L[0-9][0-9][0-9] \)/#\1/' \
+                    -e "s/^#\(.*# $LLAB \)/\1/" \
+                    $EXPDIR/RC/dummy > $file
+                /bin/rm -f $EXPDIR/RC/dummy
+            endif
+        endif
+    end
 
     if ($DATA_DRIVEN == TRUE ) then
        /bin/mv $EXPDIR/RC/GOCART2G_GridComp.rc $EXPDIR/RC/GOCART2G_GridComp.tmp

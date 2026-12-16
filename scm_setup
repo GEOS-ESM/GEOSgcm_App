@@ -532,8 +532,8 @@ builtin cd $expdir
 cat > sedfile.L72Dyn << EOF
 s?@RRTMG_RADIATION?$RRTMG_RADIATION?g
 s?@RRTMGP_RADIATION?$RRTMGP_RADIATION?g
-s?#@MODEL_KROK?$MODEL_KROK?g
-s?#@MODEL_LUGH?#?g
+s?@MODEL_KROK?$MODEL_KROK?g
+s?@MODEL_LUGH?#?g
 EOF
 
 $SED -f sedfile.L72Dyn AGCM.rc.tmpl > AGCM.rc.dyn
@@ -547,16 +547,20 @@ if [ $nlev -ne 72 ]
 then
   $ISED -e "s|/L72/|/L${nlev}/|g" -e "s/L72/L${nlev}/g" -e "s/z72/z${nlev}/g" -e "s|_72_|_${nlev}_|g" $expdir/*.rc
   $ISED -e "s|/L72/|/L${nlev}/|g" -e "s/L72/L${nlev}/g" -e "s/z72/z${nlev}/g" -e "s|_72_|_${nlev}_|g" $expdir/*.yaml
-else
-  # Like gcm_setup, switch GOCART2G tuning coefficients to L072 values
-  for file in $expdir/DU2G_instance_DU.rc $expdir/SS2G_instance_SS.rc
-  do
-     if [ -f $file ]
-     then
-        $ISED -e 's/^\(.*# L181\)/#\1/' -e 's/^#\(.*# L072\)/\1/' $file
-     fi
-  done
 fi
+
+# Like gcm_setup, select the GOCART2G tuning coefficients labelled for this number of levels (L072, L091, L137, L181)
+LLAB=$(printf "L%03d" "$nlev")
+for file in "$expdir/DU2G_instance_DU.rc" "$expdir/SS2G_instance_SS.rc"
+do
+   if [ -f "$file" ] && [ ! -L "$file" ]
+   then
+      if grep -q "# $LLAB " "$file"
+      then
+         $ISED -e 's/^\([^#].*# L[0-9][0-9][0-9] \)/#\1/' -e "s/^#\(.*# $LLAB \)/\1/" "$file"
+      fi
+   fi
+done
 
 $ISED "/AGCM_LM:/c\AGCM_LM: ${nlev}" $expdir/AGCM.rc
 $ISED "/AGCM.LM:/c\AGCM.LM: ${nlev}" $expdir/AGCM.rc
