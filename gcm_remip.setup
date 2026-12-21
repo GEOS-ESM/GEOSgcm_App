@@ -1,0 +1,196 @@
+#!/bin/bash
+#######################################################################
+# gcm_remip.setup: create (and optionally submit) REMIP replay chains.
+#
+#   Usage: bash gcm_remip.setup [-s] [-r FP|ERA5] YYYYMM [YYYYMM ...]
+#
+#   Writes $HOMDIR/gcm_run.j<YYYYMM> from the template gcm_run.j (which still
+#   holds the @RSTDATE, @REMIP, ... placeholders that gcm_setup leaves open),
+#   records the stream chosen for each chain in $HOMDIR/remip_chains.txt and
+#   copies the forecast tools to $EXPDIR/forecasts.
+#
+#   -s       also submit the first job; each job resubmits its own chain
+#   -r SRC   replay source: FP (default), ERA5 (staged analyses), MERRA2, M21C
+#            or X_EXP (needs X_EXPID); gcm_run.j uncomments the matching
+#            #FP / #ERA5 / #M2 / #M21C / #X_EXP block of AGCM.rc
+#
+# Chain for month M:
+#   start  21z on the penultimate day of the previous month (1 day spin-up
+#          before the 1st-forecast restart). If the stream has no restart
+#          that day, the closest earlier day with a restart is used.
+#   end    21z on the 1st of the month after M (covers the full month)
+#   keep   21z restarts of (1st - 1 day) and every 3rd day (3rd, 6th, ...)
+#          through the end of M
+#   stream the newest of REMIP_STREAMS (default "f544_fp f5430_fp f5421_fpp")
+#          that has the start restart and every analysis of the window
+#
+# Optional environment overrides (e.g. spin-up chains):
+#   OV_START OV_END OV_STREAM OV_KEEP CATCH_SRC CATCH_ONLY
+#   REMIP_STREAMS FP_ARCHIVE ERA5_STAGE
+#
+# CATCH_SRC defaults to the spin-up catch restart for the chain start day,
+# staged (gunzipped) in $HOMDIR/../catch from the v14_c360_00z_spin2 archive;
+# if that year has none, the same month/day of the closest earlier year is used
+# (then up to 20 earlier days).
+#######################################################################
+
+HOMDIR=$(cd "$(dirname "$0")" && pwd)
+BATCH_CMD="@BATCH_CMD"
+GEOSBIN=@GEOSBIN
+
+FPA=${FP_ARCHIVE:-/discover/nobackup/projects/gmao/geos_fp_arch}
+ERA5=${ERA5_STAGE:-/discover/nobackup/projects/gmao/osse2/stage/era5}
+STREAMS=${REMIP_STREAMS:-"f544_fp f5430_fp f5421_fpp"}
+
+SUBMIT=0
+SRC=FP
+while getopts "sr:" opt; do
+  case $opt in
+    s) SUBMIT=1 ;;
+    r) SRC=$OPTARG ;;
+    *) exit 1 ;;
+  esac
+done
+shift $((OPTIND-1))
+[ $# -ge 1 ] || { echo "usage: $0 [-s] [-r FP|ERA5|MERRA2|M21C|X_EXP] YYYYMM ..."; exit 1; }
+case $SRC in FP|ERA5|MERRA2|M21C|X_EXP) ;; *) echo "ERROR: -r must be FP, ERA5, MERRA2, M21C or X_EXP"; exit 1 ;; esac
+if [ $SRC = X_EXP ]; then
+  [ -n "$X_EXPID" ] || { echo "ERROR: -r X_EXP needs X_EXPID set (analysis experiment id)"; exit 1; }
+fi
+
+EXPID=$(awk '/^setenv +EXPID/ {print $3}' $HOMDIR/gcm_run.j)
+EXPDIR=$(awk '/^setenv +EXPDIR/ {print $3}' $HOMDIR/gcm_run.j)
+SHORT=${EXPID}
+BCTAG=$(basename $(awk '/^setenv +BCSDIR/ {print $3}' $HOMDIR/gcm_run.j))
+
+rst_tar() { echo $FPA/$1/rs/Y${2:0:4}/M${2:4:2}/$1.rst.${2}_21z.tar; }
+ana_file() { echo $FPA/$1/ana/Y${2:0:4}/M${2:4:2}/$1.ana.eta.${2}_${3}00z.nc4; }
+era5_file() { echo $ERA5/ana/L137/Y${1:0:4}/M${1:4:2}/era5-L137.ana.eta.${1}_${2}z.nc4; }
+
+# every FP analysis the chain START..END reads (hourly files; 21z-23z on START)
+fp_window_ok() {
+  local s=$1 start=$2 end=$3 d h
+  d=$start
+  while [ $d -le $end ]; do
+    for h in $(seq -w 0 23); do
+      [ $d = $start ] && [ $h -lt 21 ] && continue
+      [ -e $(ana_file $s $d $h) ] || { MISS=$(ana_file $s $d $h); return 1; }
+    done
+    d=$(date -d "$d + 1 day" +%Y%m%d)
+  done
+  [ -e $(ana_file $s $d 00) ] || { MISS=$(ana_file $s $d 00); return 1; }
+  return 0
+}
+
+# every ERA5 analysis the chain reads (6-hourly, as in check_era5.sh)
+era5_window_ok() {
+  local start=$1 end=$2 d h
+  d=$start
+  while [ $d -le $end ]; do
+    for h in 00 06 12 18; do
+      [ -s $(era5_file $d $h) ] || { MISS=$(era5_file $d $h); return 1; }
+    done
+    d=$(date -d "$d + 1 day" +%Y%m%d)
+  done
+  [ -s $(era5_file $d 00) ] || { MISS=$(era5_file $d 00); return 1; }
+  return 0
+}
+
+# first day (walking back from $2, at most 20 days) with a restart of stream $1
+start_for_stream() {
+  local s=$1 d=$2 n=0
+  while [ $n -le 20 ]; do
+    [ -e $(rst_tar $s $d) ] && { echo $d; return 0; }
+    d=$(date -d "$d - 1 day" +%Y%m%d); n=$((n+1))
+  done
+  return 1
+}
+
+CATCH_DIR=$(cd "$HOMDIR/.." && pwd)/catch
+CATCH_ARCH=/discover/nobackup/borescan/par/v14_c360_00z_spin2/output/CF0360x6C_GLOBAL/rs/ens0000
+CATCH_NAME=v14_c360_00z_spin2.catch_internal_rst
+
+# stage the catch spin-up restart for the month/day of $1 into $CATCH_DIR,
+# unzipped; echoes the staged file. Starting with the year of $1 and going back
+# year by year, the same MMDD is tried first, then up to 20 earlier days.
+stage_catch() {
+  local y=${1:0:4} md=${1:4:4} yy d n dir out
+  for ((yy=y; yy>=1997; yy--)); do
+    d=$(date -d "$yy$md" +%Y%m%d 2>/dev/null) || continue
+    for ((n=0; n<=20; n++)); do
+      dir=$CATCH_ARCH/Y${d:0:4}/M${d:4:2}
+      out=$CATCH_DIR/$CATCH_NAME.${d}_2100z.nc4
+      if [ -s $out ]; then echo $out; return 0; fi
+      mkdir -p $CATCH_DIR
+      if [ -e $dir/$CATCH_NAME.${d}_2100z.nc4.gz ]; then
+        gunzip -c $dir/$CATCH_NAME.${d}_2100z.nc4.gz > $out.tmp && mv -f $out.tmp $out || { rm -f $out.tmp; return 1; }
+        echo $out; return 0
+      elif [ -e $dir/$CATCH_NAME.${d}_2100z.nc4 ]; then
+        cp -f $dir/$CATCH_NAME.${d}_2100z.nc4 $out && echo $out && return 0
+      elif [ -e $dir/$CATCH_NAME.${d}_0000 ]; then
+        cp -f $dir/$CATCH_NAME.${d}_0000 $out && echo $out && return 0
+      fi
+      d=$(date -d "$d - 1 day" +%Y%m%d)
+    done
+  done
+  return 1
+}
+
+mkdir -p $EXPDIR/forecasts
+for f in gcm_forecast_remip.py scorecard.py; do
+  [ -e $GEOSBIN/$f ] && cp -f $GEOSBIN/$f $EXPDIR/forecasts/$f
+done
+
+for TAG in "$@"; do
+  Y=${TAG:0:4}; M=${TAG:4:2}
+  DSTART=$(date -d "$Y-$M-01 -2 days" +%Y%m%d)
+  END=${OV_END:-$(date -d "$Y-$M-01 +1 month" +%Y%m%d)}
+  NDAYS=$(date -d "$Y-$M-01 +1 month -1 day" +%d)
+  KEEP="$(date -d "$Y-$M-01 -1 day" +%Y%m%d)"
+  for dd in $(seq 3 3 $((10#$NDAYS))); do KEEP="$KEEP ${Y}${M}$(printf %02d $dd)"; done
+  KEEP="${OV_KEEP-$KEEP}"
+
+  if [ $SRC = ERA5 ]; then
+    era5_window_ok ${OV_START:-$DSTART} $END || { echo "$TAG: ERA5 not staged for the window (missing $MISS); skipped"; continue; }
+  fi
+
+  STREAM=""; START=""
+  for S in ${OV_STREAM:-$STREAMS}; do
+    ST=$(start_for_stream $S ${OV_START:-$DSTART}) || { echo "$TAG: $S: no restart near ${OV_START:-$DSTART}"; continue; }
+    if [ $SRC = FP ]; then
+      fp_window_ok $S $ST $END || { echo "$TAG: $S: analysis missing: $MISS"; continue; }
+    fi
+    STREAM=$S; START=$ST; break
+  done
+  [ -n "$STREAM" ] || { echo "ERROR: $TAG: no stream in [${OV_STREAM:-$STREAMS}] covers the chain; skipped"; continue; }
+  echo "Using $STREAM for inital restarts"
+
+  CSRC=""
+  if [ "$BCTAG" = v14 ]; then
+    CSRC=${CATCH_SRC:-$(stage_catch $START)} || true
+    [ -n "$CSRC" ] || { echo "ERROR: $TAG: no catch spin-up restart near $START; skipped"; continue; }
+    CDATE=$(basename $CSRC | grep -Po '\d{8}(?=_2100z)')
+    echo "$TAG: using catch restart $CSRC (spin-up date ${CDATE:-unknown}, chain start $START)"
+  else
+    echo "$TAG: BCS is $BCTAG (not v14); catch restart not replaced"
+  fi
+
+  sed -e "s?@RSTDATE?$TAG?g" -e "s?@GCMEMIP?FALSE?g" -e "s?@REMIP?TRUE?g" \
+      -e "s?@STARTDATE?$START?g" -e "s?@ENDDATE?$END?g" \
+      -e "s?@ANASTREAM?$STREAM?g" -e "s?@REPLAYSRC?$SRC?g" -e "s?@ANAEXPID?${X_EXPID}?g" -e "s?@KEEPDATES?$KEEP?g" \
+      -e "s?@CATCHSRC?${CSRC}?g" -e "s?@CATCHONLY?${CATCH_ONLY:-0}?g" \
+      -e "s?gcm_run.o%j?gcm_run.o$TAG.%j?g" \
+      -e "s?^#SBATCH --job-name=.*?#SBATCH --job-name=RM_${SHORT}_$TAG?" \
+      $HOMDIR/gcm_run.j > $HOMDIR/gcm_run.j$TAG
+  chmod 755 $HOMDIR/gcm_run.j$TAG
+
+  # record for gcm_forecast_remip.py: TAG START END STREAM REPLAYSRC
+  touch $HOMDIR/remip_chains.txt
+  grep -v "^$TAG " $HOMDIR/remip_chains.txt > $HOMDIR/remip_chains.tmp
+  echo "$TAG $START $END $STREAM $SRC" >> $HOMDIR/remip_chains.tmp
+  sort $HOMDIR/remip_chains.tmp > $HOMDIR/remip_chains.txt
+  rm -f $HOMDIR/remip_chains.tmp
+
+  echo "$TAG: $START 21z -> $END 21z  stream $STREAM  replay $SRC  keep: $KEEP  -> gcm_run.j$TAG"
+  if [ $SUBMIT = 1 ]; then (cd $HOMDIR && $BATCH_CMD gcm_run.j$TAG); fi
+done

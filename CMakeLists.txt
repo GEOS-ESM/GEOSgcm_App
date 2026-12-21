@@ -35,6 +35,10 @@ set (programs
    gcm_moveplot.j
    gcm_forecast.setup
    gcm_emip.setup
+   gcm_remip.setup
+   gcm_forecast_remip.py
+   scorecard.py
+   check_era5.sh
    scm_setup
    gcm_quickstat.j
    scm_run.j
