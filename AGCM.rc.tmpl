@@ -110,21 +110,6 @@ ORBIT_ANAL2B: .TRUE.
 ###########################################################
 
 ###########################################################
-# CLD microphysics options
-# ----------------------------------------
-###########################################################
-
-###########################################################
-# SHOC-MF options
-# ----------------------------------------
-###########################################################
-
-###########################################################
-# UW shallow cumulus options
-# ----------------------------------------
-###########################################################
-
-###########################################################
 # CNV scheme options
 # ----------------------------------------
 CONVPAR_OPTION: @CONVPAR_OPTION
@@ -426,8 +411,8 @@ RECORD_REF_TIME: >>>REFTIME<<< >>>FCSTIME<<<
 #ERA5 REPLAY_ANA_EXPID: era5
 #ERA5 REPLAY_ANA_LOCATION: /discover/nobackup/projects/gmao/osse2/stage/era5
 #ERA5 REPLAY_MODE: Regular
-#ERA5 REPLAY_FILE: ana/L137/Y%y4/M%m2/era5-L137.ana.eta.%y4%m2%d2_%h2z.nc4                     
-#ERA5 REPLAY_FILE_FREQUENCY: 21600                                                             
+#ERA5 REPLAY_FILE: ana/L137/Y%y4/M%m2/era5-L137.ana.eta.%y4%m2%d2_%h2z.nc4
+#ERA5 REPLAY_FILE_FREQUENCY: 21600
 #ERA5 REPLAY_FILE_REFERENCE_TIME: 000000
 #ERA5 REPLAY_O3: NO
 #ERA5 MKIAU_JCAP: 62
@@ -556,31 +541,31 @@ RECORD_REF_TIME: >>>REFTIME<<< >>>FCSTIME<<<
 #
 # REPLAY PRECIP Parameters
 # ------------------------
-# When one of the config variables PRECIP_FILE or PRECIP_FILE_CLIMSCALE is present, the 
+# When one of the config variables PRECIP_FILE or PRECIP_FILE_CLIMSCALE is present, the
 # precipitation seen by the children of Surface (most importantly, land) is modified from
 # that produced by the atmospheric model.
-# PRECIP_FILE: 
+# PRECIP_FILE:
 #   Points to hourly files with observation-based precipitation that directly replaces
-#   the model-generated precipitation.  Used with product-specific precip files in MERRA-21C 
-#   (through Sep 2025), MERRA-2, and GiOCEAN .  
+#   the model-generated precipitation.  Used with product-specific precip files in MERRA-21C
+#   (through Sep 2025), MERRA-2, and GiOCEAN .
 # PRECIP_FILE_CLIMSCALE:
 #   Points to pentad files with climatological scaling parameters that rescale the
-#   model-generated precipitation to an observation-based climatology.  Used in 
-#   MERRA-21C (from Oct 2025). 
+#   model-generated precipitation to an observation-based climatology.  Used in
+#   MERRA-21C (from Oct 2025).
 #
-# Specify either PRECIP_FILE *or* PRECIP_FILE_CLIMSCALE (or neither). 
+# Specify either PRECIP_FILE *or* PRECIP_FILE_CLIMSCALE (or neither).
 #
-# To use the observation-based precip or precip scaling files, symbolically link 
+# To use the observation-based precip or precip scaling files, symbolically link
 # the data into your work area.  For example (MERRA-21C through Sep 2025):
 #   /bin/ln -s /discover/nobackup/projects/gmao/share/gmao_ops/fvInput/precip_correction/precip_corr_R21C  ExtData/PCP
 #
 # Then specify PRECIP_FILE with templated date and time stamps.  For example (MERRA-21C through Sep 2025):
-#   PRECIP_FILE: ExtData/PCP/precip_corr_R21C/diag/Y%y4/M%m2/R21C.tavg_1hr_prcpcorr_c360_sfc.%y4%m2%d2_%h230.nc4 
+#   PRECIP_FILE: ExtData/PCP/precip_corr_R21C/diag/Y%y4/M%m2/R21C.tavg_1hr_prcpcorr_c360_sfc.%y4%m2%d2_%h230.nc4
 # -----------------------------
 #PRECIP_FILE:           ExtData/PCP/@PRECIP_FILE
 #PRECIP_FILE_CLIMSCALE: ExtData/PCP/@PRECIP_FILE_CLIMSCALE
 #
-# Apply latitudinal tapering to use the model-generated precip at high latitudes.  Used 
+# Apply latitudinal tapering to use the model-generated precip at high latitudes.  Used
 # in MERRA-21C, MERRA-2, and GiOCEAN with product-specific low and high transition latitudes.
 # --------------------
 #USE_PP_TAPER:      1
@@ -943,7 +928,7 @@ HCFC22_FRIENDLIES: DYNAMICS:TURBULENCE:MOIST
 @RRTMGP_RADIATION RRTMGP_CLOUD_OPTICS_LW: ExtData/g5gcm/radiation/RRTMGP/v1.8/rrtmgp-clouds-lw.nc
 @RRTMGP_RADIATION RRTMGP_CLOUD_OPTICS_SW: ExtData/g5gcm/radiation/RRTMGP/v1.8/rrtmgp-clouds-sw.nc
 @RRTMGP_RADIATION SOLAR_LB_MAX_PASSES: 10
- 
+
 @RRTMG_RADIATION USE_RRTMG_IRRAD: 1.0
 @RRTMG_RADIATION USE_RRTMG_SORAD: 1.0
 
