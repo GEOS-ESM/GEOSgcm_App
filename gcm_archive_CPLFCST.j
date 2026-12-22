@@ -87,7 +87,7 @@ cd $EXPDIR/holding/$collection
 
 @ n = 1
 while( $n <= $npasses )
- tar cvf ${EXPID}.$collection.daily.$capyr.nc4.tar ${EXPID}.$collection.*nc4
+ tar -b 2048 -cvf ${EXPID}.$collection.daily.$capyr.nc4.tar ${EXPID}.$collection.*nc4
  set tarstatus=$status
  if (${tarstatus} > 0) then
        echo "TAR Attempt "$n ... FAIL!

@@ -40,9 +40,9 @@ foreach rst ($rsts)
   set tar_file = "${HOM_RSTDIR}/restarts.${edate}.tar"
   # Add file to tar archive (create if first file, append if exists)
   if ( ! -f $tar_file ) then
-     tar cf $tar_file $file
+     tar -b 2048 -cf $tar_file $file
   else
-     tar uf $tar_file $file
+     tar -b 2048 -uf $tar_file $file
   endif
 end
 wait
