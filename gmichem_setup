@@ -456,7 +456,6 @@ if ( $SITE == 'NCCS' ) then
 else if ( $SITE == 'NAS' ) then
 
    echo "Enter the ${C1}Processor Type${CN} you wish to run on:"
-   echo "   ${C2}bro (Broadwell)${CN}"
    echo "   ${C2}sky (Skylake)${CN}"
    echo "   ${C2}cas (Cascade Lake)${CN}"
    echo "   ${C2}rom (AMD Rome) (default)${CN}"
@@ -469,8 +468,7 @@ else if ( $SITE == 'NAS' ) then
       set MODEL = 'rom'
    endif
 
-   if( $MODEL != 'bro' & \
-       $MODEL != 'sky' & \
+   if( $MODEL != 'sky' & \
        $MODEL != 'cas' & \
        $MODEL != 'rom' & \
        $MODEL != 'mil' & \
@@ -479,9 +477,7 @@ else if ( $SITE == 'NAS' ) then
    # Some processors have weird names at NAS
    # ---------------------------------------
 
-   if ($MODEL == bro) then
-      set MODEL = 'bro_ele'
-   else if ($MODEL == sky) then
+   if ($MODEL == sky) then
       set MODEL = 'sky_ele'
    else if ($MODEL == cas) then
       set MODEL = 'cas_ait'
@@ -493,10 +489,7 @@ else if ( $SITE == 'NAS' ) then
       set MODEL = 'tur_ath'
    endif
 
-   if ($MODEL == 'bro_ele') then
-      # we use 24 of 28 cores per node for even division
-      set NCPUS_PER_NODE = 24
-   else if ($MODEL == 'sky_ele') then
+   if ($MODEL == 'sky_ele') then
       set NCPUS_PER_NODE = 40
    else if ($MODEL == 'cas_ait') then
       set NCPUS_PER_NODE = 40
