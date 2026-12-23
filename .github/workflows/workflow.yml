@@ -10,6 +10,7 @@ on:
       - "**.sh"
       - "**.perl"
       - ".github/CODEOWNERS"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,14 +21,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        compiler: [ifort, gfortran-15, ifx]
+        compiler: [gfortran-15, ifx]
         build-type: [Debug]
     uses: GEOS-ESM/CI-workflows/.github/workflows/geosgcm_build_tests.yml@project/geosgcm
     with:
       compiler: ${{ matrix.compiler }}
       cmake-build-type: ${{ matrix.build-type }}
       fixture-repo: GEOS-ESM/GEOSgcm
-      run-mepo-develop: true
+      run-mepo-develop: false
+      update-other-branches: false
+      baselibs-version: v9.14.0
+      fixture-ref: feature/v12-remove-mom5
+
 
   spack_build:
     uses: GEOS-ESM/CI-workflows/.github/workflows/spack_gcc_build.yml@project/geosgcm
@@ -36,6 +41,9 @@ jobs:
       BUILDCACHE_TOKEN: ${{ secrets.BUILDCACHE_TOKEN }}
     with:
       fixture-repo: GEOS-ESM/GEOSgcm
-      run-mepo-develop: true
+      run-mepo-develop: false
+      update-other-branches: false
+      baselibs-version: v9.14.0
+      fixture-ref: feature/v12-remove-mom5
       load-fms: true
-
+      fms-version: '2026'
