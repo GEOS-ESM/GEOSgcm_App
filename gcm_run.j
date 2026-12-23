@@ -153,7 +153,7 @@ if ( $?TSE_TMPDIR ) then
       # as we did before under the experiment directory
 
       setenv SCRDIR $EXPDIR/$SCRDIR_NAME
-      if (-e $SCRDIR ) /bin/rm -rf $SCRDIR
+      if (-e $SCRDIR || -l $SCRDIR ) /bin/rm -rf $SCRDIR
       mkdir -p $SCRDIR
    endif # USE_TSE_TMPDIR
 
@@ -986,7 +986,11 @@ if( $REPLAY_MODE == 'Exact' | $REPLAY_MODE == 'Regular' ) then
      /bin/ln -sf ${ANA_LOCATION}/chem .
      /bin/ln -sf ${ANA_LOCATION}/${REPLAY_FILE_TYPE} .
      /bin/ln -sf ${ANA_LOCATION}/${REPLAY_FILE09_TYPE} .
-
+else
+     # Modify GAAS_GridComp_ExtData
+     # ---------------------------------------------
+     /bin/mv -f GAAS_GridComp_ExtData.yaml GAAS_GridComp_ExtData.yaml.tmpl
+     cat GAAS_GridComp_ExtData.yaml.tmpl | sed -e "s?das.aod_?/discover/nobackup/projects/gmao/merra2/data/chem/d5124_m2_jan10/Y%y4/M%m2/d5124_m2_jan10.aod_?" > GAAS_GridComp_ExtData.yaml
 endif
 
 # Establish safe default number of OpenMP threads
