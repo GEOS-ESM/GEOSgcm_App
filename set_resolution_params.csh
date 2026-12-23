@@ -86,7 +86,7 @@ endif
 if( $AGCM_IM ==  "c90" ) then
      set       DT = 900
      set  CONV_DT = 900
-     set  CHEM_DT = 1800
+     set  CHEM_DT = 900
      set SOLAR_DT = 3600
      set IRRAD_DT = 3600
      set AGCM_IM  = 90
@@ -105,14 +105,14 @@ if( $AGCM_IM ==  "c90" ) then
         endif
         set OCEAN_DT = $DT
      else
-        set  NX = 10
+        set  NX = 15
         set  NY = `expr $NX \* 6`
         set OCEAN_DT = 3600
      endif
      set HIST_IM  = `expr $AGCM_IM \* 4`
      set HIST_JM  = `expr $AGCM_IM \* 2 + 1`
-     set JOB_SGMT = 00000032
-     set NUM_SGMT = 4
+     set JOB_SGMT = 00000007
+     set NUM_SGMT = 1
      set ATMOS_RES = CF0090x6C
      set POST_NDS = 8
 endif
@@ -147,7 +147,7 @@ if( $AGCM_IM ==  "c180" ) then
      set HIST_IM  = `expr $AGCM_IM \* 4`
      set HIST_JM  = `expr $AGCM_IM \* 2 + 1`
      set NUM_READERS = 2
-     set JOB_SGMT = 00000016
+     set JOB_SGMT = 00000007
      set NUM_SGMT = 1
      set ATMOS_RES = CF0180x6C
      set POST_NDS = 8
