@@ -299,7 +299,7 @@ set month = `echo $RSTDATE | cut -d_ -f1 | cut -b5-6`
 # Copy Restarts from v11.5.2 REPLAY to MERRA-2
 # ----------------------------------------------
 ln -s /discover/nobackup/projects/gmao/geos_itv/sdrabenh/REMIP_Experiments/v11.5.2_L072_C180_M2_REMIP/restarts/restarts.e${year}${month}10_21z.tar .
-tar -xvf restarts.e${year}${month}10_21z.tar --wildcards "*_internal_rst*"
+tar -b 2048 -xvf restarts.e${year}${month}10_21z.tar --wildcards "*_internal_rst*"
 
 # Regrid v11.5.2 Restarts
 # ------------------------------------------------
@@ -683,10 +683,14 @@ if($numrs == 0) then
        if( -e ${rst_ww3} ) cp ${rst_ww3}  ${EXPDIR}/restarts/$EXPID.${rst_ww3}.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}
    endif
    cd $EXPDIR/restarts
-      @DATAOCEAN tar cf  restarts.${edate}.tar $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}
-      @COUPLED tar cvf  restarts.${edate}.tar $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV} RESTART.${edate}
+      @DATAOCEAN tar -b 2048 -cf  restarts.${edate}.tar $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}
+      @COUPLED tar -b 2048 -cvf  restarts.${edate}.tar $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV} RESTART.${edate}
+   if( $status == 0 ) then
      /bin/rm -rf `/bin/ls -d -1     $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}`
      @COUPLED /bin/rm -rf RESTART.${edate}
+   else
+      echo 'ERROR: tar of restarts.'${edate}' failed, keeping the original files'
+   endif
    cd $SCRDIR
 endif
 
@@ -1284,10 +1288,14 @@ endif
 # ---------------------
 cd $EXPDIR/restarts
 if( $FSEGMENT == 00000000 ) then
-        @DATAOCEAN tar cf  restarts.${edate}.tar $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}.*
-        @COUPLED tar cvf  restarts.${edate}.tar $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}.* RESTART.${edate}
+        @DATAOCEAN tar -b 2048 -cf  restarts.${edate}.tar $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}.*
+        @COUPLED tar -b 2048 -cvf  restarts.${edate}.tar $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}.* RESTART.${edate}
+   if( $status == 0 ) then
      /bin/rm -rf `/bin/ls -d -1     $EXPID.*.${edate}.${GCMVER}.${BCTAG}_${BCRSLV}.*`
         @COUPLED /bin/rm -rf RESTART.${edate}
+   else
+      echo 'ERROR: tar of restarts.'${edate}' failed, keeping the original files'
+   endif
 endif
 
 
